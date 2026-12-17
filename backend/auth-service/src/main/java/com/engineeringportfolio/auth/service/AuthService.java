@@ -1,0 +1,188 @@
+package com.engineeringportfolio.auth.service;
+
+import com.engineeringportfolio.auth.config.AuthProperties;
+import com.engineeringportfolio.auth.dto.AuthResponse;
+import com.engineeringportfolio.auth.dto.LoginRequest;
+import com.engineeringportfolio.auth.dto.RegisterRequest;
+import com.engineeringportfolio.auth.dto.UserDto;
+import com.engineeringportfolio.auth.entity.RefreshToken;
+import com.engineeringportfolio.auth.entity.Role;
+import com.engineeringportfolio.auth.entity.User;
+import com.engineeringportfolio.auth.event.AuthEventPublisher;
+import com.engineeringportfolio.auth.exception.EmailAlreadyExistsException;
+import com.engineeringportfolio.auth.exception.InvalidCredentialsException;
+import com.engineeringportfolio.auth.exception.InvalidTokenException;
+import com.engineeringportfolio.auth.exception.ResourceNotFoundException;
+import com.engineeringportfolio.auth.repository.RefreshTokenRepository;
+import com.engineeringportfolio.auth.repository.UserRepository;
+import com.engineeringportfolio.auth.security.JwtService;
+import com.engineeringportfolio.auth.security.TokenRevocationService;
+import com.engineeringportfolio.auth.util.TokenHashUtils;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+@Service
+public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+
+    public record AuthSessionResult(AuthResponse response, String rawRefreshToken) {}
+
+    private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final TokenRevocationService tokenRevocationService;
+    private final AuthEventPublisher eventPublisher;
+    private final AuthProperties properties;
+
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            TokenRevocationService tokenRevocationService,
+            AuthEventPublisher eventPublisher,
+            AuthProperties properties
+    ) {
+        this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.tokenRevocationService = tokenRevocationService;
+        this.eventPublisher = eventPublisher;
+        this.properties = properties;
+    }
+
+    @Transactional
+    public AuthSessionResult register(RegisterRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        String cleanUsername = request.username().trim();
+
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new EmailAlreadyExistsException(normalizedEmail);
+        }
+
+        User user = new User();
+        user.setUsername(cleanUsername);
+        user.setEmail(normalizedEmail);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setRole(Role.USER);
+        user.setEnabled(true);
+
+        User saved = userRepository.save(user);
+        eventPublisher.publishUserRegistered(saved);
+        log.info("Registered new user id={} email={}", saved.getId(), saved.getEmail());
+
+        return issueSession(saved, UUID.randomUUID().toString());
+    }
+
+    @Transactional
+    public AuthSessionResult login(LoginRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+                .orElseThrow(InvalidCredentialsException::new);
+
+        if (!user.isEnabled() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException();
+        }
+
+        log.info("User authenticated id={} role={}", user.getId(), user.getRole().getClientValue());
+        return issueSession(user, UUID.randomUUID().toString());
+    }
+
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public AuthSessionResult refresh(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw new InvalidTokenException("Refresh token is missing");
+        }
+
+        String tokenHash = TokenHashUtils.sha256Hex(rawRefreshToken);
+        RefreshToken existing = refreshTokenRepository.findByTokenHash(tokenHash)
+                .orElseThrow(() -> new InvalidTokenException("Refresh token is invalid"));
+
+        if (existing.isRevoked()) {
+            // Reuse detected: revoke the entire token family as a security precaution.
+            refreshTokenRepository.revokeFamily(existing.getFamilyId());
+            log.warn("Refresh token reuse detected for userId={} familyId={}", existing.getUser().getId(), existing.getFamilyId());
+            throw new InvalidTokenException("Refresh token has been revoked");
+        }
+
+        if (existing.getExpiresAt().isBefore(Instant.now())) {
+            existing.setRevoked(true);
+            refreshTokenRepository.save(existing);
+            throw new InvalidTokenException("Refresh token has expired");
+        }
+
+        User user = existing.getUser();
+        if (!user.isEnabled()) {
+            throw new InvalidTokenException("User account is disabled");
+        }
+
+        AuthSessionResult rotated = issueSession(user, existing.getFamilyId());
+        existing.setRevoked(true);
+        existing.setReplacedByHash(TokenHashUtils.sha256Hex(rotated.rawRefreshToken()));
+        refreshTokenRepository.save(existing);
+
+        return rotated;
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken, String bearerToken) {
+        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
+            String tokenHash = TokenHashUtils.sha256Hex(rawRefreshToken);
+            refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(rt -> {
+                rt.setRevoked(true);
+                refreshTokenRepository.save(rt);
+            });
+        }
+
+        if (bearerToken != null && !bearerToken.isBlank()) {
+            try {
+                Claims claims = jwtService.parseAndValidate(bearerToken);
+                String jti = claims.getId();
+                Instant exp = claims.getExpiration().toInstant();
+                Duration remaining = Duration.between(Instant.now(), exp);
+                tokenRevocationService.revokeAccessToken(jti, remaining);
+            } catch (JwtException | IllegalArgumentException ignored) {
+                // Token already invalid or expired; nothing to blacklist.
+            }
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public UserDto getCurrentUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return UserDto.fromEntity(user);
+    }
+
+    private AuthSessionResult issueSession(User user, String familyId) {
+        String accessToken = jwtService.generateAccessToken(user);
+        String rawRefreshToken = TokenHashUtils.generateOpaqueToken();
+
+        RefreshToken refreshToken = new RefreshToken();
+        refreshToken.setTokenHash(TokenHashUtils.sha256Hex(rawRefreshToken));
+        refreshToken.setFamilyId(familyId);
+        refreshToken.setUser(user);
+        refreshToken.setExpiresAt(Instant.now().plusSeconds(properties.jwt().refreshTokenExpirationSeconds()));
+        refreshToken.setRevoked(false);
+        refreshTokenRepository.save(refreshToken);
+
+        AuthResponse response = AuthResponse.of(
+                UserDto.fromEntity(user),
+                accessToken,
+                jwtService.getAccessTokenExpirationSeconds()
+        );
+        return new AuthSessionResult(response, rawRefreshToken);
+    }
+}

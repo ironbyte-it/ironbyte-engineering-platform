@@ -1,0 +1,121 @@
+<div class="admin-home-container">
+  <h1>{{ 'ADMIN_HOME.TITLE' | translate }}</h1>
+
+  <!-- SECTION 1 : PROFIL -->
+  <div class="section glass-card">
+    <h2>{{ 'ADMIN_HOME.PROFILE_SECTION' | translate }}</h2>
+    <form [formGroup]="profileForm" (ngSubmit)="saveProfile()">
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_HOME.FIRST_NAME' | translate }}</label>
+          <input type="text" formControlName="firstName">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_HOME.LAST_NAME' | translate }}</label>
+          <input type="text" formControlName="lastName">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_HOME.TITLE_EN' | translate }}</label>
+          <input type="text" formControlName="titleEn">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_HOME.TITLE_FR' | translate }}</label>
+          <input type="text" formControlName="titleFr">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>{{ 'ADMIN_HOME.DESC_EN' | translate }}</label>
+        <textarea formControlName="descriptionEn" rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label>{{ 'ADMIN_HOME.DESC_FR' | translate }}</label>
+        <textarea formControlName="descriptionFr" rows="3"></textarea>
+      </div>
+
+      <button type="submit" class="btn-primary" [disabled]="profileForm.invalid">{{ 'ADMIN_HOME.SAVE_PROFILE' | translate }}</button>
+    </form>
+  </div>
+
+  <!-- SECTION 2 : ADDED VALUE CARDS -->
+  <div class="section glass-card">
+    <div class="section-header">
+      <h2>{{ 'ADMIN_HOME.VALUE_CARDS_SECTION' | translate }}</h2>
+      <button class="btn-primary" (click)="toggleValueForm()">
+        {{ (showValueForm ? 'ADMIN_HOME.CANCEL' : 'ADMIN_HOME.ADD_NEW_CARD') | translate }}
+      </button>
+    </div>
+
+    <!-- Formulaire d'ajout/édition de carte -->
+    <div class="form-container" *ngIf="showValueForm">
+      <form [formGroup]="valueForm" (ngSubmit)="saveValue()">
+        <div class="form-row">
+          <div class="form-group">
+            <label>{{ 'ADMIN_HOME.TITLE_EN' | translate }}</label>
+            <input type="text" formControlName="titleEn">
+          </div>
+          <div class="form-group">
+            <label>{{ 'ADMIN_HOME.TITLE_FR' | translate }}</label>
+            <input type="text" formControlName="titleFr">
+          </div>
+        </div>
+        
+        <div class="form-group">
+          <label>{{ 'ADMIN_HOME.DESC_EN' | translate }}</label>
+          <textarea formControlName="descriptionEn" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_HOME.DESC_FR' | translate }}</label>
+          <textarea formControlName="descriptionFr" rows="2"></textarea>
+        </div>
+
+        <!-- NOUVEAU BLOC ICÔNE SVG -->
+        <div class="form-group">
+          <label>{{ 'ADMIN_HOME.ICON_SVG' | translate }}</label>
+          
+          <div class="svg-upload-options">
+            <input type="file" (change)="onSvgFileSelected($event)" accept=".svg" class="file-input-small">
+            <span class="or-text">{{ 'ADMIN_HOME.OR' | translate }}</span>
+          </div>
+
+          <textarea 
+            formControlName="svgIcon" 
+            (input)="onSvgCodeChange($event)"
+            rows="3" 
+            placeholder="<svg>...</svg>"></textarea>
+
+          <!-- Aperçu de l'icône (sécurisé et contraint) -->
+          <div class="icon-preview-box" *ngIf="iconPreview">
+            <span class="preview-label">{{ 'ADMIN_HOME.PREVIEW' | translate }}</span>
+            <div class="svg-container" [innerHTML]="getSafeHtml(iconPreview)"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>{{ 'ADMIN_HOME.TAGS' | translate }}</label>
+          <input type="text" formControlName="tags">
+        </div>
+
+        <button type="submit" class="btn-save">{{ (isEditingValue ? 'ADMIN_HOME.UPDATE_BTN' : 'ADMIN_HOME.CREATE_BTN') | translate }}</button>
+      </form>
+    </div>
+
+    <!-- Liste des cartes -->
+    <div class="cards-list">
+      <div class="card-item" *ngFor="let card of valueCards">
+        <div class="card-icon" [innerHTML]="getSafeHtml(card.svgIcon)"></div>
+        <div class="card-info">
+            <strong>{{ getTranslatedText(card.title) }}</strong>
+            <p>{{ getTranslatedText(card.description) }}</p>
+        </div>
+        <div class="card-actions">
+          <button class="btn-edit" (click)="editValue(card)">{{ 'ADMIN_HOME.EDIT_BTN' | translate }}</button>
+          <button class="btn-delete" (click)="deleteValue(card.id)">{{ 'ADMIN_HOME.DELETE_BTN' | translate }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

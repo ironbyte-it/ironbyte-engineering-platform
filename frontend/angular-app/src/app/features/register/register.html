@@ -1,0 +1,106 @@
+<div class="auth-container">
+  <div class="auth-card glass-card">
+    <div class="auth-header">
+      <h2>{{ 'AUTH.REGISTER_TITLE' | translate }}</h2>
+      <p class="subtitle">{{ 'AUTH.REGISTER_SUBTITLE' | translate }}</p>
+    </div>
+
+    <div class="error-banner" *ngIf="errorKey" role="alert">
+      {{ errorKey | translate }}
+    </div>
+
+    <div class="success-banner" *ngIf="isSuccess" role="status">
+      {{ 'AUTH.REGISTER_SUCCESS' | translate }}
+    </div>
+
+    <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-group">
+        <label for="register-username">{{ 'AUTH.USERNAME' | translate }}</label>
+        <input
+          id="register-username"
+          type="text"
+          formControlName="username"
+          autocomplete="username"
+          [placeholder]="'AUTH.USERNAME_PLACEHOLDER' | translate">
+        <span class="field-error" *ngIf="registerForm.get('username')?.touched && registerForm.get('username')?.hasError('required')">
+          {{ 'AUTH.ERRORS.USERNAME_REQUIRED' | translate }}
+        </span>
+        <span class="field-error" *ngIf="registerForm.get('username')?.touched && registerForm.get('username')?.hasError('minlength')">
+          {{ 'AUTH.ERRORS.USERNAME_MIN' | translate }}
+        </span>
+      </div>
+
+      <div class="form-group">
+        <label for="register-email">{{ 'AUTH.EMAIL' | translate }}</label>
+        <input
+          id="register-email"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+          [placeholder]="'AUTH.EMAIL_PLACEHOLDER' | translate">
+        <span class="field-error" *ngIf="registerForm.get('email')?.touched && registerForm.get('email')?.hasError('required')">
+          {{ 'AUTH.ERRORS.EMAIL_REQUIRED' | translate }}
+        </span>
+        <span class="field-error" *ngIf="registerForm.get('email')?.touched && registerForm.get('email')?.hasError('email')">
+          {{ 'AUTH.ERRORS.EMAIL_INVALID' | translate }}
+        </span>
+      </div>
+
+      <div class="form-group">
+        <label for="register-password">{{ 'AUTH.PASSWORD' | translate }}</label>
+        <div class="password-wrapper">
+          <input
+            id="register-password"
+            [type]="showPassword ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="new-password"
+            [placeholder]="'AUTH.PASSWORD_PLACEHOLDER' | translate">
+          <button type="button" class="toggle-pwd" (click)="togglePassword()">
+            {{ (showPassword ? 'AUTH.HIDE_PASSWORD' : 'AUTH.SHOW_PASSWORD') | translate }}
+          </button>
+        </div>
+        <span class="field-error" *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('required')">
+          {{ 'AUTH.ERRORS.PASSWORD_REQUIRED' | translate }}
+        </span>
+        <span class="field-error" *ngIf="registerForm.get('password')?.touched && registerForm.get('password')?.hasError('minlength')">
+          {{ 'AUTH.ERRORS.PASSWORD_MIN' | translate }}
+        </span>
+      </div>
+
+      <div class="form-group">
+        <label for="register-confirm">{{ 'AUTH.CONFIRM_PASSWORD' | translate }}</label>
+        <div class="password-wrapper">
+          <input
+            id="register-confirm"
+            [type]="showConfirmPassword ? 'text' : 'password'"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            [placeholder]="'AUTH.PASSWORD_PLACEHOLDER' | translate">
+          <button type="button" class="toggle-pwd" (click)="toggleConfirmPassword()">
+            {{ (showConfirmPassword ? 'AUTH.HIDE_PASSWORD' : 'AUTH.SHOW_PASSWORD') | translate }}
+          </button>
+        </div>
+        <span class="field-error" *ngIf="registerForm.get('confirmPassword')?.touched && registerForm.get('confirmPassword')?.hasError('required')">
+          {{ 'AUTH.ERRORS.CONFIRM_REQUIRED' | translate }}
+        </span>
+        <span class="field-error" *ngIf="registerForm.get('confirmPassword')?.touched && registerForm.hasError('passwordsMismatch')">
+          {{ 'AUTH.ERRORS.PASSWORDS_MISMATCH' | translate }}
+        </span>
+      </div>
+
+      <button type="submit" class="btn-submit" [disabled]="registerForm.invalid || isSuccess">
+        {{ 'AUTH.SIGN_UP_BTN' | translate }}
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <span>{{ 'AUTH.HAVE_ACCOUNT' | translate }}</span>
+      <a routerLink="/login">{{ 'AUTH.SIGN_IN_LINK' | translate }}</a>
+    </div>
+
+    <div class="demo-notice">
+      <p>{{ 'AUTH.REGISTER_USER_ONLY_NOTE' | translate }}</p>
+      <p>{{ 'AUTH.DEMO_NOTICE' | translate }}</p>
+    </div>
+  </div>
+</div>

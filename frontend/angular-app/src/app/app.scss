@@ -1,0 +1,14 @@
+main {
+  position: relative;
+  z-index: 1;
+}
+
+.admin-main {
+  /* Si besoin, ajuster le padding pour l'admin */
+  padding: 0;
+}
+@media (max-width: 900px) {
+  body {
+    padding-bottom: 70px; /* Hauteur de la barre de nav */
+  }
+}

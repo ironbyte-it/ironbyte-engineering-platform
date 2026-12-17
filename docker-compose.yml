@@ -1,0 +1,7 @@
+name: ironbyte-engineering-platform
+
+include:
+  - path: infrastructure/docker/compose.infra.yml
+  - path: infrastructure/docker/compose.auth.yml
+  - path: infrastructure/docker/compose.frontend.yml
+  - path: infrastructure/docker/compose.tools.yml

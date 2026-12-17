@@ -1,0 +1,77 @@
+<div class="article-page" *ngIf="post">
+  
+  <!-- HEADER ÉDITORIAL -->
+  <header class="article-header" appScrollReveal>
+    <a routerLink="/blog" class="back-link">← Back to Blog</a>
+    
+    <div class="meta-top">
+      <span class="category">{{ post.tags[0] }}</span>
+      <span class="reading-time">{{ post.readingTime }} min read</span>
+    </div>
+
+    <h1 class="article-title">{{ getTranslated(post.title) }}</h1>
+    
+    <div class="author-meta">
+      <div class="author-avatar">{{ post.author.charAt(0) }}</div>
+      <div class="author-info">
+        <span class="author-name">{{ post.author }}</span>
+        <span class="publish-date">{{ post.publishedAt | date:'longDate' }}</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- IMAGE DE COUVERTURE -->
+  <div class="cover-image-wrapper" appScrollReveal>
+    <img [src]="post.coverImage" [alt]="getTranslated(post.title)" class="cover-image">
+  </div>
+
+  <!-- CONTENU DE L'ARTICLE -->
+  <article class="article-body" appScrollReveal>
+    <!-- On affiche le texte. Si vous utilisez du Markdown plus tard, remplacez ceci par un parser -->
+    <p>{{ getTranslated(post.content) }}</p>
+    
+    <!-- Tags en bas -->
+    <div class="article-tags">
+      <span *ngFor="let tag of post.tags">{{ tag }}</span>
+    </div>
+  </article>
+
+  <!-- SECTION COMMENTAIRES -->
+  <section class="comments-section" appScrollReveal>
+    <h3>{{ 'BLOG.COMMENTS' | translate }} ({{ comments.length }})</h3>
+
+    <div class="comments-list" *ngIf="comments.length > 0">
+      <div class="comment-card" *ngFor="let comment of comments">
+        <div class="comment-header">
+          <div class="user-info">
+            <div class="avatar">{{ comment.authorName.charAt(0).toUpperCase() }}</div>
+            <span class="author">{{ comment.authorName }}</span>
+          </div>
+          <span class="date">{{ comment.createdAt | date:'short' }}</span>
+        </div>
+        <p class="comment-body">{{ comment.content }}</p>
+      </div>
+    </div>
+    
+    <div class="no-comments" *ngIf="comments.length === 0">
+      <p>{{ 'BLOG.NO_COMMENTS' | translate }}</p>
+    </div>
+
+    <!-- Formulaire -->
+    <div class="add-comment-box" *ngIf="isLoggedIn">
+      <h4>{{ 'BLOG.LEAVE_COMMENT' | translate }}</h4>
+      <form [formGroup]="commentForm" (ngSubmit)="addComment()">
+        <textarea formControlName="content" rows="3" placeholder="{{ 'BLOG.WRITE_COMMENT' | translate }}"></textarea>
+        <button type="submit" [disabled]="commentForm.invalid" class="btn-submit">
+          {{ 'BLOG.POST_COMMENT' | translate }}
+        </button>
+      </form>
+    </div>
+
+    <div class="login-prompt" *ngIf="!isLoggedIn">
+      <p>{{ 'BLOG.LOGIN_TO_COMMENT' | translate }}</p>
+      <a routerLink="/login" class="btn-login">{{ 'NAV.LOGIN' | translate }}</a>
+    </div>
+  </section>
+
+</div>

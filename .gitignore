@@ -1,0 +1,24 @@
+# Secrets & local environment overrides (never commit real secrets!)
+.env
+.env.local
+*.pem
+*.key
+
+# Build & Dependency outputs
+node_modules/
+dist/
+.angular/
+target/
+build/
+coverage/
+
+# IDE & OS noise
+.idea/
+*.iml
+*.log
+.DS_Store
+Thumbs.db
+
+# Keep VS Code shared tasks, ignore personal settings
+.vscode/*
+!.vscode/tasks.json

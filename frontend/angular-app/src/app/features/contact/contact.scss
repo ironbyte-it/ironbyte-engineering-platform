@@ -1,0 +1,214 @@
+@use '../../../styles/variables' as *;
+
+.contact-container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 4rem 2rem;
+  width: 100%; /* Prend toute la largeur */
+  position: relative;
+  z-index: 10;
+}
+
+.page-header {
+  text-align: center; 
+  margin-bottom: 4rem;
+  h1 { font-size: 3rem; color: $text-primary; margin-bottom: 1rem; }
+  p { color: $text-secondary; font-size: 1.2rem; }
+}
+
+/* --- GRILLE --- */
+.contact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 3rem;
+  width: 100%; /* La grille prend toute la largeur */
+}
+
+/* --- CARTES --- */
+.glass-card {
+  background: rgba(255, 255, 255, 0.02);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: $radius-lg;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+  transition: transform 0.3s ease, border-color 0.3s ease;
+}
+
+.info-card {
+  padding: 3rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  width: 100%; /* La carte prend toute la largeur de sa colonne */
+
+  .profile-info {
+    text-align: center;
+    h2 { color: $text-primary; font-size: 1.8rem; margin-bottom: 0.5rem; }
+    .title { color: $accent-cyan; font-size: 1rem; font-weight: 500; }
+  }
+
+  .contact-details {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+
+    .detail-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      color: $text-secondary;
+      
+      .icon-wrapper {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        background: rgba(6, 182, 212, 0.1);
+        border: 1px solid rgba(6, 182, 212, 0.2);
+        border-radius: 50%;
+        color: $accent-cyan;
+        flex-shrink: 0;
+      }
+
+      a, span { color: $text-secondary; font-size: 0.95rem; transition: color 0.3s; }
+      a:hover { color: $accent-cyan; }
+    }
+  }
+
+  .social-links {
+    display: flex;
+    gap: 1rem;
+    margin-top: auto;
+    padding-top: 2rem;
+    border-top: 1px solid $border-color;
+
+    .social-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.8rem;
+      border: 1px solid $border-color;
+      border-radius: $radius-md;
+      color: $text-primary;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.3s;
+
+      &:hover {
+        border-color: $accent-cyan;
+        color: $accent-cyan;
+        background: rgba(6, 182, 212, 0.05);
+        transform: translateY(-2px);
+      }
+    }
+  }
+}
+
+.form-card {
+  padding: 3rem;
+  width: 100%; /* La carte prend toute la largeur de sa colonne */
+
+  h3 { color: $text-primary; font-size: 1.5rem; margin-bottom: 2rem; }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: 100%; /* Le formulaire prend toute la largeur */
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    width: 100%;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%; /* Le groupe prend toute la largeur */
+
+    label { color: $text-primary; font-size: 0.9rem; font-weight: 500; }
+    
+    input, textarea {
+      padding: 0.8rem 1rem;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid $border-color;
+      border-radius: $radius-md;
+      color: $text-primary;
+      outline: none;
+      transition: border-color 0.3s;
+      font-family: inherit;
+      resize: vertical;
+      width: 100%; /* L'input prend toute la largeur */
+
+      &:focus { border-color: $accent-cyan; }
+      &::placeholder { color: $text-secondary; }
+    }
+  }
+
+  button {
+    background: $accent-cyan;
+    color: $bg-primary;
+    border: none;
+    padding: 1rem;
+    border-radius: $radius-md;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.3s, transform 0.2s;
+    margin-top: 1rem;
+    width: 100%; /* Le bouton prend toute la largeur */
+
+    &:hover:not(:disabled) { background: #22d3ee; transform: translateY(-2px); }
+    &:disabled { opacity: 0.5; cursor: not-allowed; }
+  }
+
+  .success-message {
+    color: #10b981;
+    text-align: center;
+    margin-top: 1rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+
+    svg { stroke: #10b981; }
+  }
+}
+
+/* --- RESPONSIVE MOBILE --- */
+@media (max-width: 900px) {
+  .contact-container {
+    padding: 4rem 1.5rem 2rem;
+    width: 100%;
+    overflow-x: hidden; /* Empêche le débordement horizontal */
+  }
+
+  .page-header {
+    h1 { font-size: 2.2rem; }
+    p { font-size: 1rem; }
+  }
+
+  /* Les cartes s'empilent et prennent toute la largeur */
+  .contact-grid {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    width: 100%;
+  }
+
+  .info-card, .form-card {
+    padding: 1.5rem;
+    width: 100%;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+}

@@ -1,0 +1,78 @@
+@use '../../../styles/variables' as *;
+
+.not-found-container {
+  min-height: calc(100vh - 140px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.5rem;
+}
+
+.not-found-card {
+  max-width: 560px;
+  width: 100%;
+  text-align: center;
+  padding: 3rem 2rem;
+  background: rgba(17, 24, 39, 0.75);
+  border: 1px solid $border-color;
+  border-radius: $radius-lg;
+  backdrop-filter: blur(12px);
+  box-shadow: $shadow-md;
+
+  .status-badge {
+    display: inline-block;
+    font-size: 4rem;
+    font-weight: 800;
+    line-height: 1;
+    color: $accent-cyan;
+    margin-bottom: 1rem;
+    letter-spacing: 0.05em;
+  }
+
+  h1 {
+    font-size: 1.9rem;
+    color: $text-primary;
+    margin-bottom: 0.75rem;
+  }
+
+  p {
+    color: $text-secondary;
+    line-height: 1.6;
+    margin-bottom: 2rem;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+
+    a {
+      padding: 0.8rem 1.6rem;
+      border-radius: $radius-md;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.25s ease;
+    }
+
+    .btn-primary {
+      background-color: $accent-cyan;
+      color: $bg-primary;
+
+      &:hover {
+        background-color: #22d3ee;
+        transform: translateY(-2px);
+      }
+    }
+
+    .btn-secondary {
+      border: 1px solid $border-color;
+      color: $text-primary;
+
+      &:hover {
+        border-color: $accent-cyan;
+        color: $accent-cyan;
+      }
+    }
+  }
+}

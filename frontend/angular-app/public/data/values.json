@@ -1,0 +1,54 @@
+[
+  {
+    "id": 1,
+    "title": {
+      "en": "Microservices Architecture",
+      "fr": "Architecture Microservices"
+    },
+    "description": {
+      "en": "Design of distributed, scalable, and resilient systems with API Gateway, Event Streaming (Kafka), and containerization (Docker/K8s).",
+      "fr": "Conception de systèmes distribués, scalables et résilients avec API Gateway, Event Streaming (Kafka) et conteneurisation (Docker/K8s)."
+    },
+    "svgIcon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"></circle><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z\"></path></svg>",
+    "tags": ["Spring Cloud", "FastAPI", "Kafka", "Docker"]
+  },
+  {
+    "id": 2,
+    "title": {
+      "en": "Polyglot Engineering",
+      "fr": "Ingénierie Polyglotte"
+    },
+    "description": {
+      "en": "Mastery of multiple backend and frontend ecosystems to choose the best technology based on business needs.",
+      "fr": "Maîtrise de multiples écosystèmes backend et frontend pour choisir la meilleure technologie selon le besoin métier."
+    },
+    "svgIcon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\" ry=\"2\"></rect><line x1=\"8\" y1=\"21\" x2=\"16\" y2=\"21\"></line><line x1=\"12\" y1=\"17\" x2=\"12\" y2=\"21\"></line></svg>",
+    "tags": ["Java / Spring", "Python / Django", "Angular", "C# / .NET"]
+  },
+  {
+    "id": 3,
+    "title": {
+      "en": "QA & Agile Culture",
+      "fr": "Culture QA & Agile"
+    },
+    "description": {
+      "en": "Guarantee of software reliability through rigorous testing strategies (ISTQB) and a continuous delivery-oriented Scrum methodology.",
+      "fr": "Garantie de la fiabilité logicielle via des stratégies de test rigoureuses (ISTQB) et une méthodologie Scrum orientée livraison continue."
+    },
+    "svgIcon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2v7.31\"></path><path d=\"M14 9.3V1.99\"></path><path d=\"M8.5 2h7\"></path><path d=\"M14 9.3a6.5 6.5 0 1 1-4 0\"></path><path d=\"M5.52 16h12.96\"></path></svg>",
+    "tags": ["Pytest / JUnit", "Selenium", "CI/CD", "Scrum"]
+  },
+  {
+    "id": 4,
+    "title": {
+      "en": "Cloud & IaC",
+      "fr": "Cloud & IaC"
+    },
+    "description": {
+      "en": "Deployment of automated, secure, and scalable cloud infrastructures with an Infrastructure as Code approach.",
+      "fr": "Déploiement d'infrastructures automatisées, sécurisées et scalables sur le cloud, avec une approche Infrastructure as Code."
+    },
+    "svgIcon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"></path></svg>",
+    "tags": ["AWS", "Terraform", "Ansible", "Kubernetes"]
+  }
+]

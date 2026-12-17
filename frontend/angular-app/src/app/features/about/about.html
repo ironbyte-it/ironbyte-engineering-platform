@@ -1,0 +1,64 @@
+<div class="about-container">
+  <div class="about-header" *ngIf="profile">
+    <h1>{{ 'ABOUT.TITLE' | translate }}</h1>
+    <p class="intro">{{ getTranslated(profile.description) }}</p>
+  </div>
+
+  <!-- SECTION 1 : EXPÉRIENCE PROFESSIONNELLE -->
+  <div class="section-block" *ngIf="workExperiences.length > 0">
+    <h2 class="section-title">{{ 'ABOUT.WORK_EXPERIENCE' | translate }}</h2>
+    
+    <div class="timeline">
+      <div class="timeline-item" *ngFor="let exp of workExperiences">
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+          <div class="period-badge">
+            <span class="period">{{ exp.period }}</span>
+            <span *ngIf="exp.isCurrent" class="current-badge">{{ 'ABOUT.CURRENT' | translate }}</span>
+          </div>
+          <h3>{{ getTranslated(exp.role) }}</h3>
+          <h4>{{ exp.company }}</h4>
+          <p>{{ getTranslated(exp.description) }}</p>
+          <div class="tags" *ngIf="exp.technologies">
+            <span *ngFor="let tech of exp.technologies">{{ tech }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2 : FORMATION -->
+  <div class="section-block" *ngIf="education.length > 0">
+    <h2 class="section-title">{{ 'ABOUT.EDUCATION' | translate }}</h2>
+    
+    <div class="timeline">
+      <div class="timeline-item" *ngFor="let edu of education">
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+          <!-- On utilise la même structure de badge pour garder le style -->
+          <div class="period-badge">
+            <span class="period">{{ edu.period }}</span>
+          </div>
+          <h3>{{ getTranslated(edu.role) }}</h3>
+          <h4>{{ edu.company }}</h4>
+          <p>{{ getTranslated(edu.description) }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3 : CERTIFICATIONS -->
+  <div class="section-block" *ngIf="certifications.length > 0">
+    <h2 class="section-title">{{ 'ABOUT.CERTIFICATIONS' | translate }}</h2>
+    
+    <div class="certifications-grid">
+      <div class="cert-card" *ngFor="let cert of certifications">
+        <div class="cert-icon">📜</div>
+        <div class="cert-info">
+          <h4>{{ cert.name }}</h4>
+          <p>{{ cert.issuer }} • {{ cert.date }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

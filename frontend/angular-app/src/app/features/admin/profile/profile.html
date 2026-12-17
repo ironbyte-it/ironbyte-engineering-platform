@@ -1,0 +1,66 @@
+<div class="admin-profile-container">
+  <div class="page-header">
+    <h1>{{ 'ADMIN_PROFILE.TITLE' | translate }}</h1>
+    <p>{{ 'ADMIN_PROFILE.SUBTITLE' | translate }}</p>
+  </div>
+
+  <div class="glass-card form-container">
+    <form [formGroup]="profileForm" (ngSubmit)="saveProfile()">
+      
+      <!-- Nom -->
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROFILE.FIRST_NAME' | translate }}</label>
+          <input type="text" formControlName="firstName">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROFILE.LAST_NAME' | translate }}</label>
+          <input type="text" formControlName="lastName">
+        </div>
+      </div>
+
+      <!-- Contact -->
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROFILE.EMAIL' | translate }}</label>
+          <input type="email" formControlName="email">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROFILE.PHONE' | translate }}</label>
+          <input type="text" formControlName="phone">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>{{ 'ADMIN_PROFILE.LOCATION' | translate }}</label>
+        <input type="text" formControlName="location" [placeholder]="'ADMIN_PROFILE.LOCATION_PLACEHOLDER' | translate">
+      </div>
+
+      <!-- Réseaux Sociaux -->
+      <h3 class="section-subtitle">{{ 'ADMIN_PROFILE.SOCIAL_LINKS' | translate }}</h3>
+      
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROFILE.GITHUB_URL' | translate }}</label>
+          <input type="url" formControlName="github" placeholder="https://github.com/...">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROFILE.LINKEDIN_URL' | translate }}</label>
+          <input type="url" formControlName="linkedin" placeholder="https://linkedin.com/in/...">
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn-save" [disabled]="profileForm.invalid">
+          {{ 'ADMIN_PROFILE.SAVE_CHANGES' | translate }}
+        </button>
+        
+        <!-- Message de succès non bloquant -->
+        <div class="success-banner" *ngIf="isSuccess">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          {{ 'ADMIN_PROFILE.SUCCESS' | translate }}
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

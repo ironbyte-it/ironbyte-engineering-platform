@@ -1,0 +1,20 @@
+{
+  "NAV": {
+    "HOME": "Home",
+    "ABOUT": "About",
+    "SKILLS": "Skills",
+    "PROJECTS": "Projects",
+    "BLOG": "Blog",
+    "CONTACT": "Contact"
+  },
+  "HERO": {
+    "GREETING": "Hello, I'm",
+    "VIEW_PROJECTS": "View Projects",
+    "CONTACT_ME": "Contact Me"
+  },
+  "SECTIONS": {
+    "TECH_STACK": "Technical Stack",
+    "TECH_STACK_SUB": "Languages, Frameworks & Tools",
+    "VIEW_ALL_SKILLS": "View All Skills"
+  }
+}

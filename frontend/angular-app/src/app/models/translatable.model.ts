@@ -1,0 +1,1 @@
+export type Translatable = string | { fr: string; en: string };

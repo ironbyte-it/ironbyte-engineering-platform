@@ -1,0 +1,51 @@
+<div class="blog-container">
+  <div class="page-header" appScrollReveal>
+    <h1>{{ 'BLOG.TITLE' | translate }}</h1>
+    <p>{{ 'BLOG.SUBTITLE' | translate }}</p>
+  </div>
+
+  <!-- Filtres et Recherche -->
+  <div class="filters-bar" appScrollReveal>
+    <div class="search-box">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="filterPosts()" placeholder="{{ 'BLOG.SEARCH' | translate }}">
+    </div>
+    
+    <div class="tag-filters">
+      <button *ngFor="let tag of tags" 
+              [class.active]="selectedTag === tag" 
+              (click)="selectedTag = tag; filterPosts()">
+        {{ tag }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Grille des articles -->
+  <div class="posts-grid">
+    <a class="post-card" 
+       *ngFor="let post of filteredPosts; let i = index" 
+       [routerLink]="['/blog', post.slug]"
+       appScrollReveal 
+       [delay]="(i * 0.1) + 's'">
+      
+      <div class="post-image-wrapper">
+        <img [src]="post.coverImage" [alt]="getTranslated(post.title)" class="post-image">
+      </div>
+
+      <div class="post-content">
+        <div class="post-meta">
+          <span class="category">{{ post.tags[0] }}</span>
+          <span class="date">{{ post.publishedAt | date:'MMM d, y' }}</span>
+        </div>
+        
+        <h3 class="post-title">{{ getTranslated(post.title) }}</h3>
+        <p class="post-excerpt">{{ getTranslated(post.excerpt) }}</p>
+        
+        <div class="post-footer">
+          <span class="reading-time">{{ post.readingTime }} min read</span>
+          <span class="read-more">Read Article →</span>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>

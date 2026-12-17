@@ -1,0 +1,54 @@
+<div class="inbox-container">
+  
+  <!-- Liste des messages -->
+  <div class="message-list">
+    <div class="list-header">
+      <h2>{{ 'ADMIN_MESSAGES.INBOX' | translate }} ({{ messages.length }})</h2>
+    </div>
+
+    <div class="message-item" 
+         *ngFor="let msg of messages" 
+         [class.unread]="!msg.isRead"
+         [class.active]="selectedMessage?.id === msg.id"
+         (click)="selectMessage(msg)">
+      
+      <div class="msg-header">
+        <span class="sender">{{ msg.name }}</span>
+        <span class="date">{{ msg.sentAt | date:'shortTime' }}</span>
+      </div>
+      <div class="msg-subject">{{ msg.subject }}</div>
+      
+      <button class="delete-btn" (click)="deleteMessage(msg.id, $event)" [title]="'ADMIN_MESSAGES.DELETE_TITLE' | translate">✕</button>
+    </div>
+
+    <div class="empty-state" *ngIf="messages.length === 0">
+      {{ 'ADMIN_MESSAGES.NO_MESSAGES' | translate }}
+    </div>
+  </div>
+
+  <!-- Détail du message -->
+  <div class="message-detail" *ngIf="selectedMessage; else noSelection">
+    <div class="detail-header">
+      <h3>{{ selectedMessage.subject }}</h3>
+      <div class="detail-meta">
+        <span><strong>{{ 'ADMIN_MESSAGES.FROM' | translate }}</strong> {{ selectedMessage.name }} ({{ selectedMessage.email }})</span>
+        <span><strong>{{ 'ADMIN_MESSAGES.DATE' | translate }}</strong> {{ selectedMessage.sentAt | date:'medium' }}</span>
+      </div>
+    </div>
+    
+    <div class="detail-body">
+      <p>{{ selectedMessage.message }}</p>
+    </div>
+
+    <div class="detail-actions">
+      <a [href]="'mailto:' + selectedMessage.email" class="btn-reply">{{ 'ADMIN_MESSAGES.REPLY_EMAIL' | translate }}</a>
+    </div>
+  </div>
+
+  <ng-template #noSelection>
+    <div class="message-detail empty">
+      <p>{{ 'ADMIN_MESSAGES.SELECT_MESSAGE' | translate }}</p>
+    </div>
+  </ng-template>
+
+</div>

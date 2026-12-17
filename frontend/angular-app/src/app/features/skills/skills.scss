@@ -1,0 +1,157 @@
+@use '../../../styles/variables' as *;
+
+.skills-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 4rem 2rem;
+  position: relative;
+  z-index: 10;
+}
+
+.section-block { margin-bottom: 6rem; }
+
+.page-header {
+  text-align: center; margin-bottom: 3rem;
+  h1 { font-size: 3rem; color: $text-primary; margin-bottom: 1rem; }
+  p { color: $text-secondary; font-size: 1.2rem; }
+}
+
+.section-title {
+  font-size: 2rem; color: $text-primary; margin-bottom: 2.5rem; text-align: center;
+  position: relative; display: inline-block; left: 50%; transform: translateX(-50%);
+  &::after { content: ''; position: absolute; bottom: -10px; left: 0; width: 100%; height: 2px; background: $accent-cyan; }
+}
+
+/* =========================================
+   EFFET GLASSMORPHISM (Pour toutes les cartes)
+   ========================================= */
+.glass-card {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: $radius-lg;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+
+  &:hover {
+    transform: translateY(-5px);
+    border-color: rgba(6, 182, 212, 0.3);
+    box-shadow: 0 8px 32px 0 rgba(6, 182, 212, 0.15);
+  }
+}
+
+/* --- HARD SKILLS --- */
+.search-bar { max-width: 600px; margin: 0 auto 2rem auto;
+  input { 
+    width: 100%; padding: 1rem 1.5rem; 
+    background: rgba(255,255,255,0.03); 
+    border: 1px solid $border-color; 
+    border-radius: $radius-lg; 
+    color: $text-primary; font-size: 1rem; outline: none; transition: border-color 0.3s;
+    &:focus { border-color: $accent-cyan; }
+  }
+}
+
+.category-filters { 
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; margin-bottom: 3rem;
+  button { 
+    background: transparent; border: 1px solid $border-color; color: $text-secondary; 
+    padding: 0.6rem 1.5rem; border-radius: 30px; cursor: pointer; transition: all 0.3s;
+    &:hover { border-color: rgba(6, 182, 212, 0.5); color: $text-primary; }
+    &.active { background: rgba(6, 182, 212, 0.1); border-color: $accent-cyan; color: $accent-cyan; }
+  }
+}
+
+.skills-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+
+/* Style spécifique de la carte de skill */
+.skill-card {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  .skill-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    gap: 10px; /* Ajout d'un espace de sécurité */
+
+    .skill-name {
+      font-weight: 600;
+      color: $text-primary;
+      font-size: 1.1rem;
+    }
+    .skill-category {
+      font-size: 0.75rem;
+      color: $accent-cyan;
+      background: rgba(6, 182, 212, 0.1);
+      padding: 0.2rem 0.8rem;
+      border-radius: 20px;
+      border: 1px solid rgba(6, 182, 212, 0.2);
+      white-space: nowrap; /* Empêche le texte de revenir à la ligne */
+    }
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 8px;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    overflow: hidden;
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, $accent-blue, $accent-cyan);
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+    }
+  }
+}
+
+/* --- SOFT SKILLS --- */
+.soft-skills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; }
+.soft-card {
+  padding: 2rem; text-align: center;
+  .soft-icon { color: $accent-cyan; margin-bottom: 1rem; svg { width: 40px; height: 40px; } }
+  h3 { color: $text-primary; font-size: 1.3rem; margin-bottom: 0.8rem; }
+  p { color: $text-secondary; font-size: 0.95rem; line-height: 1.6; }
+}
+
+/* --- LANGUES & HOBBIES --- */
+.split-section { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; }
+.half { margin-bottom: 0; }
+
+.languages-list { display: flex; flex-direction: column; gap: 1.5rem; }
+.language-item {
+  display: flex; justify-content: space-between; align-items: center; padding: 1.5rem;
+  .lang-info {
+    display: flex; align-items: center; gap: 1rem;
+    .flag { font-size: 2rem; }
+    h4 { color: $text-primary; font-size: 1.1rem; margin-bottom: 0.2rem; }
+    .level { color: $accent-cyan; font-size: 0.85rem; }
+  }
+  .circular-progress {
+    width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    .inner-circle {
+      width: 48px; height: 48px; background: $bg-secondary; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: bold; color: $text-primary;
+    }
+  }
+}
+
+.hobbies-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1.5rem; }
+.hobby-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 2rem 1rem; text-align: center; gap: 1rem;
+  .hobby-icon { color: $accent-cyan; svg { width: 32px; height: 32px; } }
+  span { color: $text-primary; font-weight: 500; font-size: 0.95rem; }
+}
+
+/* --- RESPONSIVE --- */
+@media (max-width: 900px) {
+  .split-section { grid-template-columns: 1fr; gap: 4rem; }
+}

@@ -1,0 +1,18 @@
+{
+  "firstName": "Othmane",
+  "lastName": "Chaikhi",
+  "location": "Rabat, Morocco",
+  "title": {
+    "en": "Software Engineer & QA Specialist",
+    "fr": "Ingénieur Logiciel & Spécialiste QA"
+  },
+  "description": {
+    "en": "State Engineer in Computer Science (MIAGE). Specialized in full-stack development (Python/Django, Java/Spring Boot), generative AI solutions (RAG), and software quality assurance.",
+    "fr": "Ingénieur d'État en Informatique (MIAGE). Spécialisé en développement full-stack (Python/Django, Java/Spring Boot), en solutions d'IA générative (RAG) et en assurance qualité logicielle."
+  },
+  "techStack": ["Python", "Java", "Spring Boot", "Django", "Angular", "Docker"],
+  "email": "othmanechaikhi.pro@gmail.com",
+  "phone": "+212 631-889579",
+  "linkedin": "https://linkedin.com/in/othmanechaikhi",
+  "github": "https://github.com/othmane-chaikhi"
+}

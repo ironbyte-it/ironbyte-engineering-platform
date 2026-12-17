@@ -1,0 +1,97 @@
+<div class="admin-blog-container">
+  <div class="header-actions">
+    <h1>{{ 'ADMIN_BLOG.TITLE' | translate }}</h1>
+    <button class="btn-primary" (click)="toggleForm()">
+      {{ (showForm ? 'ADMIN_BLOG.CANCEL' : 'ADMIN_BLOG.WRITE_NEW') | translate }}
+    </button>
+  </div>
+
+  <!-- FORMULAIRE -->
+  <div class="form-container glass-card" *ngIf="showForm">
+    <h2>{{ (isEditing ? 'ADMIN_BLOG.EDIT_TITLE' : 'ADMIN_BLOG.CREATE_TITLE') | translate }}</h2>
+    <form [formGroup]="postForm" (ngSubmit)="onSubmit()">
+      
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_BLOG.FORM_TITLE' | translate }}</label>
+          <input type="text" formControlName="title" [placeholder]="'ADMIN_BLOG.FORM_TITLE_PLACEHOLDER' | translate">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_BLOG.FORM_SLUG' | translate }}</label>
+          <input type="text" formControlName="slug" [placeholder]="'ADMIN_BLOG.FORM_SLUG_PLACEHOLDER' | translate">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_BLOG.FORM_TAGS' | translate }}</label>
+          <input type="text" formControlName="tags" [placeholder]="'ADMIN_BLOG.FORM_TAGS_PLACEHOLDER' | translate">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_BLOG.FORM_READING_TIME' | translate }}</label>
+          <input type="number" formControlName="readingTime">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>{{ 'ADMIN_BLOG.FORM_EXCERPT' | translate }}</label>
+        <input type="text" formControlName="excerpt" [placeholder]="'ADMIN_BLOG.FORM_EXCERPT_PLACEHOLDER' | translate">
+      </div>
+
+      <div class="form-group">
+        <label>{{ 'ADMIN_BLOG.FORM_CONTENT' | translate }}</label>
+        <textarea formControlName="content" rows="8" [placeholder]="'ADMIN_BLOG.FORM_CONTENT_PLACEHOLDER' | translate"></textarea>
+      </div>
+
+      <!-- UPLOAD IMAGE -->
+      <div class="form-group">
+        <label>{{ 'ADMIN_BLOG.FORM_COVER_IMAGE' | translate }}</label>
+        <input type="file" (change)="onFileSelected($event)" accept="image/*" class="file-input">
+        
+        <div class="image-preview" *ngIf="imagePreview">
+          <img [src]="imagePreview" [alt]="'ADMIN_BLOG.PREVIEW_ALT' | translate">
+          <button type="button" class="btn-remove-img" (click)="removeImage()">{{ 'ADMIN_BLOG.REMOVE_IMAGE' | translate }}</button>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn-save" [disabled]="postForm.invalid">
+          {{ (isEditing ? 'ADMIN_BLOG.UPDATE_BTN' : 'ADMIN_BLOG.PUBLISH_BTN') | translate }}
+        </button>
+        <button type="button" class="btn-cancel" (click)="resetForm()">{{ 'ADMIN_BLOG.CANCEL' | translate }}</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- TABLEAU -->
+  <div class="table-container glass-card">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ 'ADMIN_BLOG.TABLE_TITLE' | translate }}</th>
+          <th>{{ 'ADMIN_BLOG.TABLE_TAGS' | translate }}</th>
+          <th>{{ 'ADMIN_BLOG.TABLE_DATE' | translate }}</th>
+          <th>{{ 'ADMIN_BLOG.TABLE_ACTIONS' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let post of posts">
+          <td>
+            <strong>{{ getTitleString(post.title) }}</strong>
+            <div class="slug">{{ post.slug }}</div>
+          </td>
+          <td>
+            <div class="tech-tags">
+              <span *ngFor="let tag of post.tags">{{ tag }}</span>
+            </div>
+          </td>
+          <td>{{ post.publishedAt | date:'shortDate' }}</td>
+          <td class="actions">
+            <button class="btn-edit" (click)="editPost(post)">{{ 'ADMIN_BLOG.EDIT_BTN' | translate }}</button>
+            <button class="btn-delete" (click)="deletePost(post.id)">{{ 'ADMIN_BLOG.DELETE_BTN' | translate }}</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

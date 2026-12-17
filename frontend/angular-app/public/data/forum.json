@@ -1,0 +1,29 @@
+[
+  {
+    "id": 1,
+    "authorName": "DevGuru",
+    "title": "Best practices for RAG chunking in production?",
+    "content": "Comparing semantic chunking vs fixed-size overlap with Qdrant and FastAPI embeddings.",
+    "createdAt": "2026-10-12T10:15:00.000Z",
+    "upvotes": 12,
+    "replies": 4
+  },
+  {
+    "id": 2,
+    "authorName": "Othmane",
+    "title": "Distributed transactions across Spring Boot & Kafka",
+    "content": "Using the transactional outbox pattern with PostgreSQL and idempotent Kafka consumers.",
+    "createdAt": "2026-11-03T15:30:00.000Z",
+    "upvotes": 8,
+    "replies": 2
+  },
+  {
+    "id": 3,
+    "authorName": "Imane",
+    "title": "Angular SSR + GraphQL BFF caching strategies",
+    "content": "How are you combining Angular TransferState with Redis caching on the API Gateway?",
+    "createdAt": "2026-11-28T09:00:00.000Z",
+    "upvotes": 6,
+    "replies": 1
+  }
+]

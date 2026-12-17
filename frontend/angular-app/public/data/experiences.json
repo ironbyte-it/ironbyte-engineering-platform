@@ -1,0 +1,70 @@
+{
+  "experiences": [
+    {
+      "id": 1,
+      "type": "work",
+      "role": {
+        "en": "Software Engineer Intern (PFE)",
+        "fr": "Stage Ingénieur Logiciel (PFE)"
+      },
+      "company": "BCSkills",
+      "period": "12/05/2026",
+      "isCurrent": true,
+      "description": {
+        "en": "Design and development of an AI-based Knowledge Management System (KMS) with a RAG architecture. Full-stack development and QA validation.",
+        "fr": "Conception et développement d'un système de gestion des connaissances (KMS) basé sur l'IA avec une architecture RAG. Développement full-stack et validation QA."
+      },
+      "technologies": ["Python", "FastAPI", "Angular", "RAG", "Docker"]
+    },
+    {
+      "id": 2,
+      "type": "work",
+      "role": {
+        "en": "Full-Stack Developer",
+        "fr": "Développeur Full-Stack"
+      },
+      "company": "World Wide Progress",
+      "period": "2025",
+      "description": {
+        "en": "Development of a net salary calculator. Business logic implementation and unit testing with Pytest.",
+        "fr": "Développement d'un calculateur de salaire net. Implémentation de la logique métier et tests unitaires avec Pytest."
+      },
+      "technologies": ["Python", "Django", "Pytest"]
+    },
+    {
+      "id": 3,
+      "type": "education",
+      "role": {
+        "en": "State Engineer in Computer Science (MIAGE)",
+        "fr": "Diplôme d'Ingénieur d'État en Informatique (MIAGE)"
+      },
+      "company": "EMSI Rabat",
+      "period": "2023 - 2026",
+      "description": {
+        "en": "Major in Computer Engineering and Networks, specialized in MIAGE.",
+        "fr": "Ingénierie Informatique et Réseaux, option Méthodes Informatiques Appliquées à la Gestion des Entreprises (MIAGE)."
+      }
+    },
+    {
+      "id": 4,
+      "type": "education",
+      "role": {
+        "en": "Full-Stack Developer Technician",
+        "fr": "Technicien Spécialisé en Développement Full-Stack"
+      },
+      "company": "ISTA NTIC Rabat",
+      "period": "2021 - 2023",
+      "description": {
+        "en": "Specialized training in web and mobile application development.",
+        "fr": "Formation spécialisée dans le développement d'applications web et mobiles."
+      }
+    }
+  ],
+  "certifications": [
+    { "id": 1, "name": "Programming in Python", "issuer": "IBM", "date": "2025" },
+    { "id": 2, "name": "Introduction to Artificial Intelligence", "issuer": "IBM", "date": "2025" },
+    { "id": 3, "name": "Building Data Lakes on AWS", "issuer": "Amazon Web Services", "date": "2025" },
+    { "id": 4, "name": "Infrastructure Automation with Ansible", "issuer": "Red Hat", "date": "2024" },
+    { "id": 5, "name": "Virtual Networks on Azure", "issuer": "Microsoft", "date": "2024" }
+  ]
+}

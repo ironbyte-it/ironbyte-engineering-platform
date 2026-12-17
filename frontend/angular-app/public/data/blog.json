@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "slug": "why-microservices-are-not-always-the-answer",
+    "title": {
+      "en": "Why Microservices are not always the answer",
+      "fr": "Pourquoi les Microservices ne sont pas toujours la solution"
+    },
+    "excerpt": {
+      "en": "Microservices bring scalability, but they also bring complexity. Here is my feedback after building a distributed system.",
+      "fr": "Les microservices apportent de la scalabilité, mais aussi de la complexité. Voici mon retour d'expérience après avoir construit un système distribué."
+    },
+    "content": {
+      "en": "When you start a new project, the temptation to use microservices is huge. It looks modern, it scales well... but it comes with a cost. In this article, I share the challenges I faced with network latency, distributed transactions, and CI/CD pipelines.\n\nFirst, let's talk about data consistency...",
+      "fr": "Quand on démarre un nouveau projet, la tentation d'utiliser des microservices est énorme. Ça fait moderne, ça scale bien... mais ça a un coût. Dans cet article, je partage les défis que j'ai rencontrés avec la latence réseau, les transactions distribuées et les pipelines CI/CD.\n\nD'abord, parlons de la cohérence des données..."
+    },
+    "author": "Othmane Chaikhi",
+    "publishedAt": "2026-10-15T00:00:00.000Z",
+    "readingTime": 5,
+    "tags": ["Architecture", "Microservices", "Backend"],
+    "coverImage": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=1000&auto=format&fit=crop"
+  },
+  {
+    "id": 2,
+    "slug": "implementing-rag-with-python",
+    "title": {
+      "en": "Implementing RAG with Python and Qdrant",
+      "fr": "Implémenter le RAG avec Python et Qdrant"
+    },
+    "excerpt": {
+      "en": "A step-by-step guide on how to build a Retrieval-Augmented Generation pipeline to query your own documents.",
+      "fr": "Un guide étape par étape sur la façon de construire un pipeline RAG pour interroger vos propres documents."
+    },
+    "content": {
+      "en": "Retrieval-Augmented Generation (RAG) is a game-changer for LLMs. Instead of relying only on the model's training data, you can inject your own context.\n\nIn this tutorial, we will use Qdrant as our vector database...",
+      "fr": "Le Retrieval-Augmented Generation (RAG) change la donne pour les LLMs. Au lieu de se fier uniquement aux données d'entraînement du modèle, vous pouvez injecter votre propre contexte.\n\nDans ce tutoriel, nous allons utiliser Qdrant comme base de données vectorielle..."
+    },
+    "author": "Othmane Chaikhi",
+    "publishedAt": "2026-10-18T00:00:00.000Z",
+    "readingTime": 8,
+    "tags": ["IA", "Python", "RAG"],
+    "coverImage": "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?q=80&w=1000&auto=format&fit=crop"
+  }
+]

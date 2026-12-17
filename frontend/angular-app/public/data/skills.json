@@ -1,0 +1,65 @@
+{
+  "skills": [
+    { "id": 1, "name": "Python / Django", "category": "Backend", "level": 90 },
+    { "id": 2, "name": "Java / Spring Boot", "category": "Backend", "level": 85 },
+    { "id": 3, "name": "PHP / Laravel", "category": "Backend", "level": 75 },
+    { "id": 4, "name": "Angular / TypeScript", "category": "Frontend", "level": 80 },
+    { "id": 5, "name": "React", "category": "Frontend", "level": 70 },
+    { "id": 6, "name": "PostgreSQL / MySQL", "category": "Database", "level": 85 },
+    { "id": 7, "name": "Docker / CI-CD", "category": "DevOps", "level": 80 },
+    { "id": 8, "name": "Git / GitHub Actions", "category": "DevOps", "level": 90 },
+    { "id": 9, "name": "RAG / LLM", "category": "IA & Data", "level": 85 },
+    { "id": 10, "name": "PySpark", "category": "IA & Data", "level": 70 }
+  ],
+  "softSkills": [
+    {
+      "id": 1,
+      "title": { "en": "Team Collaboration", "fr": "Travail d'équipe" },
+      "description": {
+        "en": "Agile environment (Scrum), pair programming, and constructive code reviews.",
+        "fr": "Environnement Agile (Scrum), pair programming et revues de code constructives."
+      },
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M23 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path></svg>"
+    },
+    {
+      "id": 2,
+      "title": { "en": "Problem Solving", "fr": "Résolution de problèmes" },
+      "description": {
+        "en": "Analytical mindset to break down complex issues into manageable solutions.",
+        "fr": "Esprit analytique pour décomposer des problèmes complexes en solutions gérables."
+      },
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"></path><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line></svg>"
+    },
+    {
+      "id": 3,
+      "title": { "en": "Autonomy & Rigor", "fr": "Autonomie & Rigueur" },
+      "description": {
+        "en": "Self-driven, detail-oriented, and committed to delivering high-quality software.",
+        "fr": "Autonome, soucieux des détails et engagé à livrer un logiciel de haute qualité."
+      },
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polygon points=\"12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2\"></polygon></svg>"
+    }
+  ],
+  "languages": [
+    { "id": 1, "name": { "en": "Arabic", "fr": "Arabe" }, "level": { "en": "Native", "fr": "Langue maternelle" }, "percentage": 100, "flag": "🇲🇦" },
+    { "id": 2, "name": { "en": "French", "fr": "Français" }, "level": { "en": "Fluent", "fr": "Courant" }, "percentage": 90, "flag": "🇫🇷" },
+    { "id": 3, "name": { "en": "English", "fr": "Anglais" }, "level": { "en": "Technical / Professional", "fr": "Technique / Professionnel" }, "percentage": 80, "flag": "🇬🇧" }
+  ],
+  "hobbies": [
+    {
+      "id": 1,
+      "name": { "en": "Open Source", "fr": "Open Source" },
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"16 18 22 12 16 6\"></polyline><polyline points=\"8 6 2 12 8 18\"></polyline></svg>"
+    },
+    {
+      "id": 2,
+      "name": { "en": "AI & Tech Watch", "fr": "Veille IA & Tech" },
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"></line><path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"></path></svg>"
+    },
+    {
+      "id": 3,
+      "name": { "en": "Sports & Fitness", "fr": "Sport & Fitness" },
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 8h1a4 4 0 0 1 0 8h-1\"></path><path d=\"M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z\"></path><line x1=\"6\" y1=\"1\" x2=\"6\" y2=\"4\"></line><line x1=\"10\" y1=\"1\" x2=\"10\" y2=\"4\"></line><line x1=\"14\" y1=\"1\" x2=\"14\" y2=\"4\"></line></svg>"
+    }
+  ]
+}

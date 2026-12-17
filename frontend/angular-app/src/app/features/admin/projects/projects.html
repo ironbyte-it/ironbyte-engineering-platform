@@ -1,0 +1,121 @@
+<div class="admin-projects-container">
+  <div class="header-actions">
+    <h1>{{ 'ADMIN_PROJECTS.TITLE' | translate }}</h1>
+    <button class="btn-primary" (click)="toggleForm()">
+      {{ (showForm ? 'ADMIN_PROJECTS.CANCEL' : 'ADMIN_PROJECTS.ADD_NEW') | translate }}
+    </button>
+  </div>
+
+  <!-- FORMULAIRE -->
+  <div class="form-container glass-card" *ngIf="showForm">
+    <h2>{{ (isEditing ? 'ADMIN_PROJECTS.EDIT_TITLE' : 'ADMIN_PROJECTS.CREATE_TITLE') | translate }}</h2>
+    <form [formGroup]="projectForm" (ngSubmit)="onSubmit()">
+      
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROJECTS.FORM_TITLE' | translate }}</label>
+          <input type="text" formControlName="title" [placeholder]="'ADMIN_PROJECTS.FORM_TITLE_PLACEHOLDER' | translate">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROJECTS.FORM_SLUG' | translate }}</label>
+          <input type="text" formControlName="slug" [placeholder]="'ADMIN_PROJECTS.FORM_SLUG_PLACEHOLDER' | translate">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROJECTS.FORM_CATEGORY' | translate }}</label>
+          <input type="text" formControlName="category" [placeholder]="'ADMIN_PROJECTS.FORM_CATEGORY_PLACEHOLDER' | translate">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROJECTS.FORM_TECHNOLOGIES' | translate }}</label>
+          <input type="text" formControlName="technologies" [placeholder]="'ADMIN_PROJECTS.FORM_TECHNOLOGIES_PLACEHOLDER' | translate">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>{{ 'ADMIN_PROJECTS.FORM_SHORT_DESC' | translate }}</label>
+        <input type="text" formControlName="shortDescription" [placeholder]="'ADMIN_PROJECTS.FORM_SHORT_DESC_PLACEHOLDER' | translate">
+      </div>
+
+      <div class="form-group">
+        <label>{{ 'ADMIN_PROJECTS.FORM_FULL_DESC' | translate }}</label>
+        <textarea formControlName="description" rows="4"></textarea>
+      </div>
+
+      <!-- UPLOAD D'IMAGE -->
+      <div class="form-group">
+        <label>{{ 'ADMIN_PROJECTS.FORM_COVER_IMAGE' | translate }}</label>
+        <input type="file" (change)="onFileSelected($event)" accept="image/*" class="file-input">
+        
+        <div class="image-preview" *ngIf="imagePreview">
+          <img [src]="imagePreview" [alt]="'ADMIN_PROJECTS.PREVIEW_ALT' | translate">
+          <button type="button" class="btn-remove-img" (click)="removeImage()">
+            {{ 'ADMIN_PROJECTS.REMOVE_IMAGE' | translate }}
+          </button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROJECTS.FORM_GITHUB' | translate }}</label>
+          <input type="text" formControlName="githubUrl">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROJECTS.FORM_DEMO' | translate }}</label>
+          <input type="text" formControlName="demoUrl">
+        </div>
+        <div class="form-group">
+          <label>{{ 'ADMIN_PROJECTS.FORM_YOUTUBE' | translate }}</label>
+          <input type="text" formControlName="youtubeUrl">
+        </div>
+      </div>
+
+      <div class="form-group checkbox">
+        <label>
+          <input type="checkbox" formControlName="featured">
+          {{ 'ADMIN_PROJECTS.FORM_FEATURED' | translate }}
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn-save" [disabled]="projectForm.invalid">
+          {{ (isEditing ? 'ADMIN_PROJECTS.UPDATE_BTN' : 'ADMIN_PROJECTS.SAVE_BTN') | translate }}
+        </button>
+        <button type="button" class="btn-cancel" (click)="resetForm()">{{ 'ADMIN_PROJECTS.CANCEL' | translate }}</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- TABLEAU -->
+  <div class="table-container glass-card">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ 'ADMIN_PROJECTS.TABLE_TITLE' | translate }}</th>
+          <th>{{ 'ADMIN_PROJECTS.TABLE_CATEGORY' | translate }}</th>
+          <th>{{ 'ADMIN_PROJECTS.TABLE_TECHNOLOGIES' | translate }}</th>
+          <th>{{ 'ADMIN_PROJECTS.TABLE_ACTIONS' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let project of projects">
+          <td>
+            <strong>{{ getTitleString(project.title) }}</strong>
+            <div class="slug">{{ project.slug }}</div>
+          </td>
+          <td><span class="badge">{{ project.category }}</span></td>
+          <td>
+            <div class="tech-tags">
+              <span *ngFor="let tech of project.technologies">{{ tech }}</span>
+            </div>
+          </td>
+          <td class="actions">
+            <button class="btn-edit" (click)="editProject(project)">{{ 'ADMIN_PROJECTS.EDIT_BTN' | translate }}</button>
+            <button class="btn-delete" (click)="deleteProject(project.id)">{{ 'ADMIN_PROJECTS.DELETE_BTN' | translate }}</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

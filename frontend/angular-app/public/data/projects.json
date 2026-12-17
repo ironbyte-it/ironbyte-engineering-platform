@@ -1,0 +1,52 @@
+[
+  {
+    "id": 1,
+    "slug": "ai-knowledge-management",
+    "title": {
+      "en": "AI Knowledge Management System",
+      "fr": "Système de Gestion des Connaissances IA"
+    },
+    "shortDescription": {
+      "en": "An AI-powered KMS with RAG architecture to query internal documents.",
+      "fr": "Un KMS propulsé par l'IA avec architecture RAG pour interroger des documents internes."
+    },
+    "description": {
+      "en": "Designed and developed a full-stack application that allows users to upload documents and ask questions. The system uses Retrieval-Augmented Generation (RAG) to provide accurate, context-aware answers based on the uploaded knowledge base.",
+      "fr": "Conception et développement d'une application full-stack permettant de téléverser des documents et de poser des questions. Le système utilise le RAG (Retrieval-Augmented Generation) pour fournir des réponses précises et contextuelles basées sur la base de connaissances."
+    },
+    "technologies": ["Python", "FastAPI", "Angular", "Qdrant", "RAG", "Docker"],
+    "category": "IA & Data",
+    "featured": true,
+    "imageUrl": "https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=1000&auto=format&fit=crop",
+    "githubUrl": "https://github.com/othmane-chaikhi",
+    "architecture": {
+      "en": "The frontend communicates with a Python FastAPI backend. The RAG pipeline uses Qdrant as a vector database to store embeddings and retrieve relevant document chunks before sending them to the LLM.",
+      "fr": "Le frontend communique avec un backend Python FastAPI. Le pipeline RAG utilise Qdrant comme base de données vectorielle pour stocker les embeddings et récupérer les extraits pertinents avant de les envoyer au LLM."
+    },
+    "challenges": {
+      "en": "Optimizing the chunking strategy to improve retrieval accuracy and handling large PDF uploads without blocking the main thread.",
+      "fr": "Optimisation de la stratégie de découpage (chunking) pour améliorer la précision, et gestion des téléversements de gros PDF sans bloquer le thread principal."
+    }
+  },
+  {
+    "id": 2,
+    "slug": "ecommerce-microservices",
+    "title": {
+      "en": "E-Commerce Microservices Platform",
+      "fr": "Plateforme E-Commerce Microservices"
+    },
+    "shortDescription": {
+      "en": "A scalable e-commerce backend with Spring Boot and Kafka.",
+      "fr": "Un backend e-commerce scalable avec Spring Boot et Kafka."
+    },
+    "description": {
+      "en": "Built a distributed e-commerce system to handle high traffic. The architecture is based on microservices communicating via Kafka for event-driven inventory management and order processing.",
+      "fr": "Création d'un système e-commerce distribué pour gérer un trafic élevé. L'architecture est basée sur des microservices communiquant via Kafka pour la gestion des stocks et le traitement des commandes."
+    },
+    "technologies": ["Java", "Spring Boot", "Kafka", "PostgreSQL", "Docker"],
+    "category": "Backend",
+    "featured": true,
+    "imageUrl": "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1000&auto=format&fit=crop",
+    "githubUrl": "https://github.com/othmane-chaikhi"
+  }
+]

@@ -1,0 +1,60 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'frontend/angular-app/**'
+      - '.github/workflows/frontend-ci.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'frontend/angular-app/**'
+      - '.github/workflows/frontend-ci.yml'
+
+jobs:
+  test-build-docker:
+    name: Test, Build & Docker Check
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend/angular-app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/angular-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests (Vitest)
+        run: npx ng test --watch=false
+
+      - name: Build Angular SSR bundle
+        run: npm run build
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Frontend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend/angular-app
+          file: ./frontend/angular-app/Dockerfile
+          push: false
+          load: false
+          tags: ironbyte-frontend:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,0 +1,86 @@
+<section class="community-container">
+  <header class="community-header">
+    <h1>{{ 'COMMUNITY.TITLE' | translate }}</h1>
+    <p>{{ 'COMMUNITY.SUBTITLE' | translate }}</p>
+  </header>
+
+  <div class="community-toolbar">
+    <input
+      type="search"
+      class="search-input"
+      [(ngModel)]="searchQuery"
+      (ngModelChange)="applyFilter()"
+      [placeholder]="'COMMUNITY.SEARCH_PLACEHOLDER' | translate"
+      aria-label="Search community discussions" />
+  </div>
+
+  <div class="community-layout">
+    <section class="composer-card glass-card" aria-labelledby="composer-heading">
+      <h2 id="composer-heading">{{ 'COMMUNITY.NEW_TOPIC' | translate }}</h2>
+
+      <ng-container *ngIf="isLoggedIn; else loginPrompt">
+        <form [formGroup]="postForm" (ngSubmit)="createPost()" novalidate>
+          <div class="form-group">
+            <label for="topic-title">{{ 'COMMUNITY.TOPIC_TITLE' | translate }}</label>
+            <input
+              id="topic-title"
+              type="text"
+              formControlName="title"
+              [placeholder]="'COMMUNITY.TOPIC_TITLE_PLACEHOLDER' | translate" />
+            <small class="error" *ngIf="postForm.get('title')?.touched && postForm.get('title')?.invalid">
+              {{ 'COMMUNITY.TITLE_ERROR' | translate }}
+            </small>
+          </div>
+
+          <div class="form-group">
+            <label for="topic-content">{{ 'COMMUNITY.TOPIC_CONTENT' | translate }}</label>
+            <textarea
+              id="topic-content"
+              rows="4"
+              formControlName="content"
+              [placeholder]="'COMMUNITY.TOPIC_CONTENT_PLACEHOLDER' | translate"></textarea>
+            <small class="error" *ngIf="postForm.get('content')?.touched && postForm.get('content')?.invalid">
+              {{ 'COMMUNITY.CONTENT_ERROR' | translate }}
+            </small>
+          </div>
+
+          <button type="submit" class="btn-primary" [disabled]="postForm.invalid">
+            {{ 'COMMUNITY.PUBLISH_BTN' | translate }}
+          </button>
+
+          <p class="success-banner" *ngIf="submitSuccess" role="status">
+            {{ 'COMMUNITY.PUBLISH_SUCCESS' | translate }}
+          </p>
+        </form>
+      </ng-container>
+
+      <ng-template #loginPrompt>
+        <p class="auth-notice">{{ 'COMMUNITY.LOGIN_REQUIRED' | translate }}</p>
+        <a routerLink="/login" class="btn-outline">{{ 'NAV.LOGIN' | translate }}</a>
+      </ng-template>
+    </section>
+
+    <section class="feed-section" aria-label="Community discussions">
+      <div class="empty-state glass-card" *ngIf="filteredPosts.length === 0">
+        <p>{{ 'COMMUNITY.NO_POSTS' | translate }}</p>
+      </div>
+
+      <article class="post-card glass-card" *ngFor="let post of filteredPosts">
+        <div class="post-meta">
+          <span class="author">@{{ post.authorName }}</span>
+          <span class="date">{{ post.createdAt | date: 'mediumDate' }}</span>
+        </div>
+
+        <h3>{{ post.title }}</h3>
+        <p class="post-body">{{ post.content }}</p>
+
+        <div class="post-actions">
+          <button type="button" class="upvote-btn" (click)="upvote(post.id)">
+            ▲ {{ post.upvotes }}
+          </button>
+          <span class="replies-count">{{ post.replies }} {{ 'COMMUNITY.REPLIES' | translate }}</span>
+        </div>
+      </article>
+    </section>
+  </div>
+</section>

@@ -1,0 +1,47 @@
+<div class="projects-container">
+  <div class="page-header" appScrollReveal>
+    <h1>{{ 'PROJECTS.TITLE' | translate }}</h1>
+    <p>{{ 'PROJECTS.SUBTITLE' | translate }}</p>
+  </div>
+
+  <!-- Filtres par Technologie -->
+  <div class="tech-filters" appScrollReveal>
+    <button *ngFor="let tech of technologies" 
+            [class.active]="selectedTech === tech" 
+            (click)="filterByTech(tech)">
+      {{ tech }}
+    </button>
+  </div>
+
+  <!-- Grille des projets -->
+  <div class="projects-grid">
+    <a class="project-card" 
+       *ngFor="let project of filteredProjects; let i = index" 
+       [routerLink]="['/projects', project.slug]"
+       appScrollReveal 
+       [delay]="(i * 0.1) + 's'">
+      
+      <!-- Image de couverture -->
+      <div class="project-image-wrapper">
+        <img [src]="project.imageUrl" [alt]="getTranslated(project.title)" class="project-image">
+        <div class="project-category-badge">{{ project.category }}</div>
+      </div>
+
+      <!-- Contenu -->
+      <div class="project-content">
+        <h3 class="project-title">{{ getTranslated(project.title) }}</h3>
+        <p class="project-description">{{ getTranslated(project.shortDescription) }}</p>
+        
+        <!-- Tags Technologies -->
+        <div class="project-tags">
+          <span *ngFor="let tech of project.technologies">{{ tech }}</span>
+        </div>
+
+        <!-- Lien visuel -->
+        <div class="project-footer">
+          <span class="view-project-link">View Project →</span>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>

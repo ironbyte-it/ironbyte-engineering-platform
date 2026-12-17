@@ -1,0 +1,75 @@
+<div class="skills-container">
+  
+  <!-- 1. HARD SKILLS -->
+  <section class="section-block">
+    <div class="page-header">
+      <h1>{{ 'SKILLS.TITLE' | translate }}</h1>
+      <p>{{ 'SKILLS.SUBTITLE' | translate }}</p>
+    </div>
+
+    <div class="search-bar">
+      <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="filterSkills()" placeholder="{{ 'SKILLS.SEARCH' | translate }}">
+    </div>
+
+    <div class="category-filters">
+      <button *ngFor="let cat of categories" [class.active]="selectedCategory === cat" (click)="selectCategory(cat)">
+        {{ cat }}
+      </button>
+    </div>
+
+    <div class="skills-grid">
+      <div class="skill-card glass-card" *ngFor="let skill of filteredSkills">
+        <div class="skill-header">
+          <span class="skill-name">{{ skill.name }}</span>
+          <span class="skill-category">{{ skill.category }}</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" [style.width.%]="skill.level"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. SOFT SKILLS -->
+  <section class="section-block">
+    <h2 class="section-title">{{ 'SKILLS.SOFT_TITLE' | translate }}</h2>
+    <div class="soft-skills-grid">
+      <div class="soft-card glass-card" *ngFor="let soft of softSkills">
+        <div class="soft-icon" [innerHTML]="getSafeHtml(soft.icon)"></div>
+        <h3>{{ getTranslated(soft.title) }}</h3>
+        <p>{{ getTranslated(soft.description) }}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. LANGUES & HOBBIES -->
+  <div class="split-section">
+    <section class="section-block half">
+      <h2 class="section-title">{{ 'SKILLS.LANGUAGES_TITLE' | translate }}</h2>
+      <div class="languages-list">
+        <div class="language-item glass-card" *ngFor="let lang of languages">
+          <div class="lang-info">
+            <span class="flag">{{ lang.flag }}</span>
+            <div>
+              <h4>{{ getTranslated(lang.name) }}</h4>
+              <span class="level">{{ getTranslated(lang.level) }}</span>
+            </div>
+          </div>
+          <div class="circular-progress" [style.background]="'conic-gradient(#06b6d4 ' + lang.percentage + '%, #1f2937 0)'">
+            <div class="inner-circle">{{ lang.percentage }}%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block half">
+      <h2 class="section-title">{{ 'SKILLS.HOBBIES_TITLE' | translate }}</h2>
+      <div class="hobbies-grid">
+        <div class="hobby-card glass-card" *ngFor="let hobby of hobbies">
+          <div class="hobby-icon" [innerHTML]="getSafeHtml(hobby.icon)"></div>
+          <span>{{ getTranslated(hobby.name) }}</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,140 @@
+<!-- SECTION HERO -->
+<div class="hero-container" (mousemove)="onMouseMove($event)" (mouseleave)="onMouseLeave()">
+  
+  <div class="hero-content" 
+       *ngIf="profile"
+       [style.transform]="isMobile ? 'none' : 'translateY(' + (scrollY * 0.15) + 'px)'"
+       [style.opacity]="isMobile ? 1 : 1 - (scrollY / 800)">
+    <p class="greeting">{{ 'HERO.GREETING' | translate }}</p>
+    <h1 class="name">{{ profile.firstName }} {{ profile.lastName }}</h1>
+    <h2 class="title">{{ getTranslated(profile.title) }}</h2>
+    <p class="description">{{ getTranslated(profile.description) }}</p>
+
+    <div class="cta-group">
+      <a routerLink="/projects" class="btn-primary">{{ 'HERO.VIEW_PROJECTS' | translate }}</a>
+      <a routerLink="/contact" class="btn-secondary">{{ 'HERO.CONTACT_ME' | translate }}</a>
+    </div>
+  </div>
+
+  <div class="hero-3d"
+       [style.transform]="isMobile ? 'none' : 'translateY(' + (scrollY * 0.3) + 'px)'">
+    <div class="avatar-container">
+      <img src="assets/avatar.png" alt="Othmane Chaikhi" class="avatar-image">
+    </div>
+  </div>
+</div>
+
+<!-- SECTION ADDED VALUE -->
+<section class="value-section">
+  <div class="value-grid">
+    <div class="glass-card value-card" 
+         *ngFor="let card of valueCards; let i = index"
+         appScrollReveal 
+         [delay]="(i * 0.1) + 's'">
+      <div class="card-icon" [innerHTML]="getSafeHtml(card.svgIcon)"></div>
+      <h3>{{ getTranslated(card.title) }}</h3>
+      <p>{{ getTranslated(card.description) }}</p>
+      <div class="tags">
+        <span *ngFor="let tag of card.tags">{{ tag }}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION PROJECTS -->
+<section class="featured-section">
+  <div class="section-header" appScrollReveal>
+    <h2>{{ 'HOME.FEATURED_PROJECTS' | translate }}</h2>
+    <p>{{ 'HOME.FEATURED_PROJECTS_SUB' | translate }}</p>
+  </div>
+
+  <div class="projects-grid">
+    <a class="project-card glass-card" 
+       *ngFor="let project of featuredProjects; let i = index" 
+       [routerLink]="['/projects', project.slug]"
+       appScrollReveal 
+       [delay]="(i * 0.15) + 's'">
+      <div class="project-image">
+        <img [src]="project.imageUrl" [alt]="getTranslated(project.title)">
+      </div>
+      <div class="project-info">
+        <span class="category">{{ project.category }}</span>
+        <h3>{{ getTranslated(project.title) }}</h3>
+        <p>{{ getTranslated(project.shortDescription) }}</p>
+        <div class="project-link-indicator">View Project →</div>
+      </div>
+    </a>
+  </div>
+  
+  <div class="view-all-container" appScrollReveal [delay]="'0.4s'">
+    <a routerLink="/projects" class="btn-outline">{{ 'HOME.VIEW_ALL_PROJECTS' | translate }} →</a>
+  </div>
+</section>
+
+<!-- SECTION BLOG -->
+<section class="blog-section">
+  <div class="section-header" appScrollReveal>
+    <h2>{{ 'HOME.LATEST_ARTICLES' | translate }}</h2>
+    <p>{{ 'HOME.LATEST_ARTICLES_SUB' | translate }}</p>
+  </div>
+
+  <div class="blog-grid">
+    <a class="post-card glass-card" 
+       *ngFor="let post of latestPosts; let i = index" 
+       [routerLink]="['/blog', post.slug]"
+       appScrollReveal 
+       [delay]="(i * 0.15) + 's'">
+      <div class="post-image">
+        <img [src]="post.coverImage" [alt]="getTranslated(post.title)">
+      </div>
+      <div class="post-info">
+        <div class="post-meta">
+          <span class="date">{{ post.publishedAt | date:'mediumDate' }}</span>
+          <span class="reading-time">{{ post.readingTime }} min read</span>
+        </div>
+        <h3>{{ getTranslated(post.title) }}</h3>
+        <p>{{ getTranslated(post.excerpt) }}</p>
+      </div>
+    </a>
+  </div>
+  
+  <div class="view-all-container" appScrollReveal [delay]="'0.4s'">
+    <a routerLink="/blog" class="btn-outline">{{ 'HOME.VIEW_ALL_ARTICLES' | translate }} →</a>
+  </div>
+</section>
+
+<!-- SECTION SKILLS -->
+<section class="skills-section">
+  <div class="section-header" appScrollReveal>
+    <h2>{{ 'SECTIONS.TECH_STACK' | translate }}</h2> 
+    <p>{{ 'SECTIONS.TECH_STACK_SUB' | translate }}</p>
+  </div>
+
+  <div class="skills-grid">
+    <div class="glass-card" 
+         *ngFor="let skill of skills; let i = index"
+         appScrollReveal 
+         [delay]="(i * 0.1) + 's'">
+      <div class="skill-info">
+        <span class="skill-name">{{ skill.name }}</span>
+        <span class="skill-category">{{ skill.category }}</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" [style.width.%]="skill.level"></div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="view-all-container" appScrollReveal [delay]="'0.4s'">
+    <a routerLink="/skills" class="btn-outline">{{ 'SECTIONS.VIEW_ALL_SKILLS' | translate }} →</a>
+  </div>
+</section>
+
+<!-- SECTION COMMUNITY -->
+<section class="community-teaser">
+  <div class="teaser-content glass-card" appScrollReveal>
+    <h2>{{ 'HOME.COMMUNITY_TITLE' | translate }}</h2>
+    <p>{{ 'HOME.COMMUNITY_SUB' | translate }}</p>
+    <button class="btn-disabled" disabled>{{ 'HOME.COMING_SOON' | translate }}</button>
+  </div>
+</section>

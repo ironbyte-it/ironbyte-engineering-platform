@@ -1,0 +1,11 @@
+<!-- Les particules s'affichent uniquement hors de l'admin -->
+<app-particles-bg *ngIf="!isAdminRoute"></app-particles-bg>
+
+<!-- On cache le header/footer public si on est dans l'admin -->
+<app-header *ngIf="!isAdminRoute"></app-header>
+
+<main [class.admin-main]="isAdminRoute">
+  <router-outlet></router-outlet>
+</main>
+
+<app-footer *ngIf="!isAdminRoute"></app-footer>

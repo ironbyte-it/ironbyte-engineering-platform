@@ -1,0 +1,46 @@
+import { Component, Inject, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { AuthService } from '../../../data-access/auth.service';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+
+@Component({
+  selector: 'app-admin-layout',
+  standalone: true,
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
+  templateUrl: './admin-layout.html',
+  styleUrl: './admin-layout.scss'
+})
+export class AdminLayoutComponent {
+  currentLang = 'en';
+
+  constructor(
+    public authService: AuthService,
+    private translate: TranslateService,
+    private router: Router,
+    @Inject(PLATFORM_ID) private platformId: Object
+  ) {
+    if (isPlatformBrowser(this.platformId)) {
+      this.currentLang = localStorage.getItem('lang') || 'en';
+      this.translate.use(this.currentLang);
+    }
+  }
+
+  switchLanguage(lang: string) {
+    this.currentLang = lang;
+    this.translate.use(lang);
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.setItem('lang', lang);
+    }
+  }
+
+  logout() {
+    this.authService.logout();
+    this.router.navigate(['/']); // Redirection vers l'accueil
+  }
+
+  getUserInitial(): string {
+    const user = this.authService.getCurrentUser();
+    return user && user.username ? user.username.charAt(0).toUpperCase() : '?';
+  }
+}

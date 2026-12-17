@@ -1,0 +1,111 @@
+@use '../../../../styles/variables' as *;
+
+.inbox-container {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  height: calc(100vh - 140px); /* Hauteur totale moins le header */
+  background: $bg-secondary;
+  border: 1px solid $border-color;
+  border-radius: $radius-lg;
+  overflow: hidden;
+}
+
+/* --- LISTE --- */
+.message-list {
+  border-right: 1px solid $border-color;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+
+  .list-header {
+    padding: 1.5rem;
+    border-bottom: 1px solid $border-color;
+    h2 { color: $text-primary; font-size: 1.2rem; }
+  }
+
+  .message-item {
+    padding: 1.5rem;
+    border-bottom: 1px solid $border-color;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.2s;
+
+    &:hover { background: rgba(255,255,255,0.02); }
+    &.active { background: rgba(6, 182, 212, 0.05); border-left: 3px solid $accent-cyan; }
+    
+    /* Style pour les messages non lus */
+    &.unread {
+      background: rgba(255, 255, 255, 0.02);
+      .sender { color: $text-primary; font-weight: 700; }
+      .msg-subject { color: $text-primary; font-weight: 600; }
+    }
+
+    .msg-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+      .sender { color: $text-secondary; font-weight: 500; font-size: 0.95rem; }
+      .date { color: $text-secondary; font-size: 0.8rem; }
+    }
+
+    .msg-subject { color: $text-secondary; font-size: 0.9rem; }
+
+    .delete-btn {
+      position: absolute;
+      bottom: 1rem; right: 1rem;
+      background: transparent; border: none;
+      color: #ef4444; cursor: pointer; opacity: 0;
+      transition: opacity 0.2s;
+    }
+    &:hover .delete-btn { opacity: 1; }
+  }
+}
+
+/* --- DÉTAIL --- */
+.message-detail {
+  padding: 3rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+
+  &.empty {
+    align-items: center;
+    justify-content: center;
+    color: $text-secondary;
+  }
+
+  .detail-header {
+    margin-bottom: 2rem;
+    border-bottom: 1px solid $border-color;
+    padding-bottom: 1.5rem;
+
+    h3 { color: $text-primary; font-size: 1.8rem; margin-bottom: 1rem; }
+    
+    .detail-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      color: $text-secondary;
+      font-size: 0.9rem;
+      strong { color: $text-primary; }
+    }
+  }
+
+  .detail-body {
+    flex: 1;
+    color: $text-secondary;
+    line-height: 1.8;
+    font-size: 1.05rem;
+  }
+
+  .detail-actions {
+    margin-top: 2rem;
+    .btn-reply {
+      display: inline-block;
+      background: $accent-cyan; color: $bg-primary;
+      padding: 0.8rem 2rem; border-radius: $radius-md;
+      font-weight: 600; transition: background 0.3s;
+      &:hover { background: #22d3ee; }
+    }
+  }
+}

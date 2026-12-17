@@ -1,0 +1,84 @@
+<header class="header">
+  <div class="logo">
+    <a routerLink="/">Othmane Chaikhi</a>
+  </div>
+  
+  <!-- Nav Desktop -->
+  <nav class="nav desktop-nav">
+    <a routerLink="/" routerLinkActive="active">{{ 'NAV.HOME' | translate }}</a>
+    <a routerLink="/about" routerLinkActive="active">{{ 'NAV.ABOUT' | translate }}</a>
+    <a routerLink="/skills" routerLinkActive="active">{{ 'NAV.SKILLS' | translate }}</a>
+    <a routerLink="/projects" routerLinkActive="active">{{ 'NAV.PROJECTS' | translate }}</a>
+    <a routerLink="/blog" routerLinkActive="active">{{ 'NAV.BLOG' | translate }}</a>
+    <a routerLink="/community" routerLinkActive="active" *ngIf="currentUser">{{ 'NAV.COMMUNITY' | translate }}</a>
+    <a routerLink="/contact" routerLinkActive="active">{{ 'NAV.CONTACT' | translate }}</a>
+  </nav>
+
+  <div class="header-actions">
+    <!-- Langue (Desktop) -->
+    <div class="lang-switch desktop-only">
+      <button (click)="switchLanguage('fr')" [class.active]="currentLang === 'fr'">FR</button>
+      <span>|</span>
+      <button (click)="switchLanguage('en')" [class.active]="currentLang === 'en'">EN</button>
+    </div>
+
+    <!-- Login & Profil (Desktop) -->
+    <div class="desktop-only">
+      <div class="auth-buttons" *ngIf="!currentUser">
+        <a routerLink="/login" class="btn-login">
+          {{ 'NAV.LOGIN' | translate }}
+        </a>
+        <a routerLink="/register" class="btn-register">
+          {{ 'NAV.REGISTER' | translate }}
+        </a>
+      </div>
+
+      <div class="user-profile" *ngIf="currentUser" (click)="toggleMenu($event)">
+        <div class="avatar">{{ currentUser.username.charAt(0).toUpperCase() }}</div>
+        <span class="username">{{ currentUser.username }}</span>
+        <span class="arrow">▼</span>
+
+        <div class="dropdown" *ngIf="isMenuOpen">
+          <a routerLink="/admin" *ngIf="currentUser.role === 'admin'" (click)="isMenuOpen = false">
+            {{ 'NAV.DASHBOARD' | translate }}
+          </a>
+          <a routerLink="/profile" (click)="isMenuOpen = false" *ngIf="currentUser.role !== 'admin'">
+            {{ 'NAV.MY_PROFILE' | translate }}
+          </a>
+          <button (click)="logout()">{{ 'NAV.LOGOUT' | translate }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bouton Burger (Mobile) -->
+    <button class="burger-btn mobile-only" (click)="toggleMobileMenu()">
+      <svg *ngIf="!isMobileMenuOpen" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      <svg *ngIf="isMobileMenuOpen" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
+  </div>
+</header>
+
+<!-- MENU MOBILE PLEIN ÉCRAN -->
+<div class="mobile-menu" [class.open]="isMobileMenuOpen">
+  <div class="mobile-menu-content">
+    <a routerLink="/" (click)="toggleMobileMenu()">{{ 'NAV.HOME' | translate }}</a>
+    <a routerLink="/about" (click)="toggleMobileMenu()">{{ 'NAV.ABOUT' | translate }}</a>
+    <a routerLink="/skills" (click)="toggleMobileMenu()">{{ 'NAV.SKILLS' | translate }}</a>
+    <a routerLink="/projects" (click)="toggleMobileMenu()">{{ 'NAV.PROJECTS' | translate }}</a>
+    <a routerLink="/blog" (click)="toggleMobileMenu()">{{ 'NAV.BLOG' | translate }}</a>
+    <a routerLink="/contact" (click)="toggleMobileMenu()">{{ 'NAV.CONTACT' | translate }}</a>
+    
+    <div class="mobile-actions">
+      <div class="lang-switch">
+        <button (click)="switchLanguage('fr')" [class.active]="currentLang === 'fr'">FR</button>
+        <span>|</span>
+        <button (click)="switchLanguage('en')" [class.active]="currentLang === 'en'">EN</button>
+      </div>
+      <div class="mobile-auth-links" *ngIf="!currentUser">
+        <a routerLink="/login" (click)="toggleMobileMenu()" class="btn-login">{{ 'NAV.LOGIN' | translate }}</a>
+        <a routerLink="/register" (click)="toggleMobileMenu()" class="btn-register">{{ 'NAV.REGISTER' | translate }}</a>
+      </div>
+      <button *ngIf="currentUser" (click)="logout(); toggleMobileMenu()" class="btn-logout">{{ 'NAV.LOGOUT' | translate }}</button>
+    </div>
+  </div>
+</div>

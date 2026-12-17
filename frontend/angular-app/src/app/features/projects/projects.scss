@@ -1,0 +1,211 @@
+@use '../../../styles/variables' as *;
+
+.projects-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 6rem 2rem 4rem;
+  width: 100%;
+  position: relative;
+  z-index: 10;
+}
+
+.page-header {
+  text-align: center; 
+  margin-bottom: 3rem;
+  h1 { font-size: 3rem; color: $text-primary; margin-bottom: 1rem; font-weight: 800; }
+  p { color: $text-secondary; font-size: 1.2rem; max-width: 600px; margin: 0 auto; }
+}
+
+/* --- FILTRES --- */
+.tech-filters {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin-bottom: 4rem;
+  
+  button { 
+    background: rgba(255, 255, 255, 0.03); 
+    border: 1px solid $border-color; 
+    color: $text-secondary; 
+    padding: 0.6rem 1.2rem; 
+    border-radius: 30px; 
+    cursor: pointer; 
+    font-size: 0.9rem;
+    transition: all 0.3s ease;
+    
+    &:hover { border-color: rgba(6, 182, 212, 0.5); color: $text-primary; }
+    &.active { 
+      background: rgba(6, 182, 212, 0.1); 
+      border-color: $accent-cyan; 
+      color: $accent-cyan; 
+      font-weight: 600;
+    }
+  }
+}
+
+/* --- GRILLE --- */
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 2.5rem;
+}
+
+/* --- CARTE PROJET --- */
+.project-card {
+  display: flex;
+  flex-direction: column;
+  background: $bg-secondary;
+  border: 1px solid $border-color;
+  border-radius: $radius-lg;
+  overflow: hidden;
+  text-decoration: none;
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+
+  &:hover {
+    transform: translateY(-5px);
+    border-color: rgba(6, 182, 212, 0.3);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+
+    .project-image { transform: scale(1.05); }
+    .view-project-link { color: $accent-cyan; }
+  }
+}
+
+/* Image */
+.project-image-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0a0e17;
+
+  .project-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.5s ease;
+  }
+
+  .project-category-badge {
+    position: absolute;
+    top: 1rem;
+    left: 1rem;
+    background: rgba(10, 14, 23, 0.8);
+    backdrop-filter: blur(4px);
+    color: $accent-cyan;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.3rem 0.8rem;
+    border-radius: 4px;
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+}
+
+/* Contenu */
+.project-content {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+
+  .project-title {
+    font-size: 1.3rem;
+    color: $text-primary;
+    margin-bottom: 0.8rem;
+    font-weight: 700;
+    line-height: 1.3;
+    
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .project-description {
+    color: $text-secondary;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    margin-bottom: 1.5rem;
+    flex: 1;
+    
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+  }
+
+  .project-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+
+    span {
+      font-size: 0.75rem;
+      color: $text-secondary;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 0.3rem 0.6rem;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+  }
+
+  .project-footer {
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid $border-color;
+
+    .view-project-link {
+      color: $text-primary;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: color 0.3s;
+    }
+  }
+}
+
+/* =========================================
+   RESPONSIVE (MOBILE OPTIMISÉ)
+   ========================================= */
+@media (max-width: 900px) {
+  .projects-container {
+    padding: 5rem 1.5rem 3rem;
+    width: 100%;
+    overflow-x: hidden; /* Empêche le débordement horizontal */
+  }
+
+  .page-header {
+    h1 { font-size: 2.2rem; }
+    p { font-size: 1rem; }
+  }
+
+  /* --- FILTRES SUR PLUSIEURS LIGNES --- */
+  .tech-filters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-bottom: 2rem;
+    width: 100%;
+
+    button { 
+      flex-shrink: 0;
+      font-size: 0.85rem;
+      padding: 0.5rem 1rem;
+    }
+  }
+
+  /* --- GRILLE EN UNE SEULE COLONNE --- */
+  .projects-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .project-card {
+    width: 100%;
+    margin: 0;
+  }
+}
