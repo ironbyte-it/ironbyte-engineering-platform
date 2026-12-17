@@ -44,17 +44,3 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build Frontend Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./frontend/angular-app
-          file: ./frontend/angular-app/Dockerfile
-          push: false
-          load: false
-          tags: ironbyte-frontend:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
