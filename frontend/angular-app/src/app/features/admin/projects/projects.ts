@@ -100,8 +100,10 @@ export class AdminProjectsComponent implements OnInit {
 
   deleteProject(id: number) {
     if (confirm(this.translate.instant('ADMIN_PROJECTS.CONFIRM_DELETE'))) {
-      this.projectService.deleteProject(id);
-      this.loadProjects();
+      this.projectService.deleteProject(id).subscribe({
+        next: () => this.loadProjects(),
+        error: () => {}
+      });
     }
   }
 
@@ -126,14 +128,17 @@ export class AdminProjectsComponent implements OnInit {
       imageUrl: formValue.imageUrl // On récupère l'image du formulaire
     };
 
-    if (this.isEditing) {
-      this.projectService.updateProject(projectData);
-    } else {
-      this.projectService.addProject(projectData);
-    }
+    const op$ = this.isEditing
+      ? this.projectService.updateProject(projectData)
+      : this.projectService.addProject(projectData);
 
-    this.loadProjects();
-    this.resetForm();
+    op$.subscribe({
+      next: () => {
+        this.loadProjects();
+        this.resetForm();
+      },
+      error: () => {}
+    });
   }
 
   resetForm() {

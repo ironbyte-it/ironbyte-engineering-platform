@@ -1,0 +1,30 @@
+# Controlled test profile for automated unit & integration tests
+spring:
+  datasource:
+    url: jdbc:h2:mem:auth_test_db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  h2:
+    console:
+      enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+app:
+  kafka:
+    enabled: false
+  jwt:
+    auto-generate-dev-keys: true
+  cookie:
+    secure: false
+    same-site: Lax
+  bootstrap-admin:
+    enabled: false

@@ -88,7 +88,7 @@
         </span>
       </div>
 
-      <button type="submit" class="btn-submit" [disabled]="registerForm.invalid || isSuccess">
+      <button type="submit" class="btn-submit" [disabled]="registerForm.invalid || isSuccess || isSubmitting">
         {{ 'AUTH.SIGN_UP_BTN' | translate }}
       </button>
     </form>
@@ -100,7 +100,7 @@
 
     <div class="demo-notice">
       <p>{{ 'AUTH.REGISTER_USER_ONLY_NOTE' | translate }}</p>
-      <p>{{ 'AUTH.DEMO_NOTICE' | translate }}</p>
+      <p *ngIf="authService.isDemoModeEnabled">{{ 'AUTH.DEMO_NOTICE' | translate }}</p>
     </div>
   </div>
 </div>

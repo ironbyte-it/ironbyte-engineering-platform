@@ -85,12 +85,12 @@ export class BlogDetailsComponent implements OnInit {
     };
 
     // Ajout via le service
-    this.commentService.addComment(newComment);
-    
-    // Recharger les commentaires pour afficher le nouveau
-    this.loadComments(this.post.id);
-    
-    // Reset du formulaire
-    this.commentForm.reset();
+    this.commentService.addComment(newComment).subscribe({
+      next: () => {
+        this.loadComments(this.post!.id);
+        this.commentForm.reset();
+      },
+      error: () => {}
+    });
   }
 }

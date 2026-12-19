@@ -1,7 +1,15 @@
-export const environment = {
+import { AppEnvironment } from './environment.model';
+import { createDemoAuthProvider } from '../app/core/auth/demo-auth.provider';
+
+export const environment: AppEnvironment = {
   production: false,
+  mode: 'development',
   useApi: false,
+  useAuthApi: false,
+  enableDemoAuth: true,
+  allowLocalFallback: true,
   apiGatewayUrl: 'http://localhost:8080/api/v1',
+  authApiUrl: 'http://localhost:8081/api/v1',
   endpoints: {
     auth: '/auth',
     portfolio: '/portfolio',
@@ -12,5 +20,16 @@ export const environment = {
     media: '/media',
     community: '/community',
     graphql: '/graphql'
-  }
+  },
+  demoProviders: [
+    createDemoAuthProvider([
+      {
+        id: 1,
+        username: 'Othmane Admin',
+        email: 'admin@portfolio.com',
+        password: 'Admin@123',
+        role: 'admin'
+      }
+    ])
+  ]
 };

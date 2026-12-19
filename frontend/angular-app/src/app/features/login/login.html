@@ -44,7 +44,7 @@
         </span>
       </div>
 
-      <button type="submit" class="btn-submit" [disabled]="loginForm.invalid">
+      <button type="submit" class="btn-submit" [disabled]="loginForm.invalid || isSubmitting">
         {{ 'AUTH.SIGN_IN_BTN' | translate }}
       </button>
     </form>
@@ -54,7 +54,7 @@
       <a routerLink="/register">{{ 'AUTH.CREATE_ACCOUNT_LINK' | translate }}</a>
     </div>
 
-    <div class="demo-notice">
+    <div class="demo-notice" *ngIf="authService.isDemoModeEnabled">
       <p>{{ 'AUTH.DEMO_NOTICE' | translate }}</p>
       <p class="demo-creds"><strong>{{ 'AUTH.DEMO_ADMIN_HINT' | translate }}</strong> admin&#64;portfolio.com / Admin&#64;123</p>
     </div>

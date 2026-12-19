@@ -30,12 +30,13 @@ export class RegisterComponent {
   registerForm: FormGroup;
   errorKey = '';
   isSuccess = false;
+  isSubmitting = false;
   showPassword = false;
   showConfirmPassword = false;
 
   constructor(
     private fb: FormBuilder,
-    private authService: AuthService,
+    public authService: AuthService,
     private router: Router
   ) {
     if (this.authService.isAuthenticated()) {
@@ -64,18 +65,26 @@ export class RegisterComponent {
 
   onSubmit() {
     this.errorKey = '';
-    if (this.registerForm.invalid) {
+    if (this.registerForm.invalid || this.isSubmitting) {
       this.registerForm.markAllAsTouched();
       return;
     }
 
+    this.isSubmitting = true;
     const { username, email, password } = this.registerForm.value;
-    this.authService.register(username, email, password).subscribe(result => {
-      if (result.success) {
-        this.isSuccess = true;
-        setTimeout(() => this.router.navigate(['/']), 800);
-      } else {
-        this.errorKey = result.errorKey || 'AUTH.ERRORS.EMAIL_EXISTS';
+    this.authService.register(username, email, password).subscribe({
+      next: result => {
+        this.isSubmitting = false;
+        if (result.success) {
+          this.isSuccess = true;
+          setTimeout(() => this.router.navigate(['/']), 800);
+        } else {
+          this.errorKey = result.errorKey || 'AUTH.ERRORS.EMAIL_EXISTS';
+        }
+      },
+      error: () => {
+        this.isSubmitting = false;
+        this.errorKey = 'AUTH.ERRORS.SERVICE_UNAVAILABLE';
       }
     });
   }

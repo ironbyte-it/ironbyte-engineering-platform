@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, filter, map, of } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, filter, map, of, tap, throwError } from 'rxjs';
 import { ForumPost } from '../models/forum-post.model';
-import { DataAccessHelper } from './data-access.helper';
+import { DataAccessHelper, normalizeHttpError } from './data-access.helper';
 
 @Injectable({
   providedIn: 'root'
@@ -25,7 +25,7 @@ export class ForumService {
     );
   }
 
-  createPost(post: Omit<ForumPost, 'id' | 'createdAt' | 'upvotes' | 'replies'>): void {
+  createPost(post: Omit<ForumPost, 'id' | 'createdAt' | 'upvotes' | 'replies'>): Observable<ForumPost> {
     const newPost: ForumPost = {
       id: Date.now(),
       authorName: post.authorName.trim(),
@@ -38,32 +38,30 @@ export class ForumService {
 
     const current = this.postsSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .post<ForumPost>(this.helper.apiUrl('community', '/posts'), newPost)
-        .pipe(
-          map(p => this.normalizePost(p)),
-          catchError(() => of(newPost))
-        )
-        .subscribe(created => this.commitLocal([created, ...current]));
-      return;
+      return this.http.post<ForumPost>(this.helper.apiUrl('community', '/posts'), newPost).pipe(
+        map(p => this.normalizePost(p)),
+        tap(created => this.commitLocal([created, ...current])),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
 
     this.commitLocal([newPost, ...current]);
+    return of(newPost);
   }
 
-  upvotePost(id: number): void {
+  upvotePost(id: number): Observable<void> {
     const current = this.postsSubject.value ?? [];
     const updated = current.map(p => (p.id === id ? { ...p, upvotes: p.upvotes + 1 } : p));
 
     if (this.helper.useApi) {
-      this.http
-        .post<void>(this.helper.apiUrl('community', `/posts/${id}/upvote`), {})
-        .pipe(catchError(() => of(undefined)))
-        .subscribe(() => this.commitLocal(updated));
-      return;
+      return this.http.post<void>(this.helper.apiUrl('community', `/posts/${id}/upvote`), {}).pipe(
+        tap(() => this.commitLocal(updated)),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
 
     this.commitLocal(updated);
+    return of(undefined);
   }
 
   private ensureLoaded(): void {
@@ -88,7 +86,9 @@ export class ForumService {
   }
 
   private commitLocal(posts: ForumPost[]): void {
-    this.helper.writeStorage(this.STORAGE_KEY, posts);
+    if (!this.helper.useApi) {
+      this.helper.writeStorage(this.STORAGE_KEY, posts);
+    }
     this.postsSubject.next(posts);
   }
 }

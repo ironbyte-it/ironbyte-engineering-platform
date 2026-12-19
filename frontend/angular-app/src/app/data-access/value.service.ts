@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, filter, of } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, filter, of, tap, throwError } from 'rxjs';
 import { ValueCard } from '../models/value-card.model';
-import { DataAccessHelper } from './data-access.helper';
+import { DataAccessHelper, normalizeHttpError } from './data-access.helper';
 
 @Injectable({
   providedIn: 'root'
@@ -24,42 +24,42 @@ export class ValueService {
     );
   }
 
-  addValue(card: ValueCard): void {
+  addValue(card: ValueCard): Observable<ValueCard> {
     const current = this.valuesSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .post<ValueCard>(this.helper.apiUrl('portfolio', '/values'), card)
-        .pipe(catchError(() => of(card)))
-        .subscribe(created => this.commitLocal([...current, created]));
-      return;
+      return this.http.post<ValueCard>(this.helper.apiUrl('portfolio', '/values'), card).pipe(
+        tap(created => this.commitLocal([...current, created])),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
     this.commitLocal([...current, card]);
+    return of(card);
   }
 
-  updateValue(updatedCard: ValueCard): void {
+  updateValue(updatedCard: ValueCard): Observable<ValueCard> {
     const current = this.valuesSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
+      return this.http
         .put<ValueCard>(this.helper.apiUrl('portfolio', `/values/${updatedCard.id}`), updatedCard)
-        .pipe(catchError(() => of(updatedCard)))
-        .subscribe(saved =>
-          this.commitLocal(current.map(c => (c.id === saved.id ? saved : c)))
+        .pipe(
+          tap(saved => this.commitLocal(current.map(c => (c.id === saved.id ? saved : c)))),
+          catchError(err => throwError(() => normalizeHttpError(err)))
         );
-      return;
     }
     this.commitLocal(current.map(c => (c.id === updatedCard.id ? updatedCard : c)));
+    return of(updatedCard);
   }
 
-  deleteValue(id: number): void {
+  deleteValue(id: number): Observable<void> {
     const current = this.valuesSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .delete<void>(this.helper.apiUrl('portfolio', `/values/${id}`))
-        .pipe(catchError(() => of(undefined)))
-        .subscribe(() => this.commitLocal(current.filter(c => c.id !== id)));
-      return;
+      return this.http.delete<void>(this.helper.apiUrl('portfolio', `/values/${id}`)).pipe(
+        tap(() => this.commitLocal(current.filter(c => c.id !== id))),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
     this.commitLocal(current.filter(c => c.id !== id));
+    return of(undefined);
   }
 
   private ensureLoaded(): void {
@@ -76,7 +76,9 @@ export class ValueService {
   }
 
   private commitLocal(cards: ValueCard[]): void {
-    this.helper.writeStorage(this.STORAGE_KEY, cards);
+    if (!this.helper.useApi) {
+      this.helper.writeStorage(this.STORAGE_KEY, cards);
+    }
     this.valuesSubject.next(cards);
   }
 }

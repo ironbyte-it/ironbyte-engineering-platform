@@ -1,17 +1,18 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ProfileService } from '../../../data-access/profile.service';
 import { ValueService } from '../../../data-access/value.service';
 import { Profile } from '../../../models/profile.model';
 import { ValueCard } from '../../../models/value-card.model';
+import { isSafeSvg, sanitizeSvgMarkup } from '../../../core/utils/svg-security';
+import { SafeSvgIconComponent } from '../../../shared/components/safe-svg-icon/safe-svg-icon';
 
 @Component({
   selector: 'app-admin-home',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TranslatePipe],
+  imports: [CommonModule, ReactiveFormsModule, TranslatePipe, SafeSvgIconComponent],
   templateUrl: './home.html',
   styleUrl: './home.scss'
 })
@@ -19,18 +20,20 @@ export class AdminHomeComponent implements OnInit {
   profileForm: FormGroup;
   valueForm: FormGroup;
   currentProfile?: Profile;
-  
+
   valueCards: ValueCard[] = [];
   isEditingValue = false;
   editingValueId: number | null = null;
   showValueForm = false;
   iconPreview: string | null = null;
+  isSaving = false;
+  statusMessageKey = '';
+  errorKey = '';
 
   constructor(
     private profileService: ProfileService,
     private valueService: ValueService,
     private fb: FormBuilder,
-    private sanitizer: DomSanitizer,
     public translate: TranslateService
   ) {
     this.profileForm = this.fb.group({
@@ -71,7 +74,11 @@ export class AdminHomeComponent implements OnInit {
   }
 
   saveProfile() {
-    if (this.profileForm.invalid) return;
+    if (this.profileForm.invalid || this.isSaving) return;
+    this.errorKey = '';
+    this.statusMessageKey = '';
+    this.isSaving = true;
+
     const form = this.profileForm.value;
     const updatedProfile: Profile = {
       ...(this.currentProfile ?? {
@@ -87,8 +94,18 @@ export class AdminHomeComponent implements OnInit {
       title: { en: form.titleEn, fr: form.titleFr },
       description: { en: form.descriptionEn, fr: form.descriptionFr }
     };
-    this.profileService.updateProfile(updatedProfile);
-    alert(this.translate.instant('ADMIN_HOME.PROFILE_UPDATED'));
+
+    this.profileService.updateProfile(updatedProfile).subscribe({
+      next: () => {
+        this.isSaving = false;
+        this.statusMessageKey = 'ADMIN_HOME.PROFILE_UPDATED';
+        setTimeout(() => (this.statusMessageKey = ''), 3000);
+      },
+      error: err => {
+        this.isSaving = false;
+        this.errorKey = err?.messageKey || 'API.ERRORS.SERVER_ERROR';
+      }
+    });
   }
 
   // --- GESTION DES CARTES ---
@@ -109,34 +126,54 @@ export class AdminHomeComponent implements OnInit {
       svgIcon: card.svgIcon,
       tags: card.tags.join(', ')
     });
-    this.iconPreview = card.svgIcon;
+    this.iconPreview = sanitizeSvgMarkup(card.svgIcon);
   }
 
   deleteValue(id: number) {
     if (confirm(this.translate.instant('ADMIN_HOME.CONFIRM_DELETE_CARD'))) {
-      this.valueService.deleteValue(id);
+      this.errorKey = '';
+      this.valueService.deleteValue(id).subscribe({
+        error: err => {
+          this.errorKey = err?.messageKey || 'API.ERRORS.SERVER_ERROR';
+        }
+      });
     }
   }
 
   saveValue() {
-    if (this.valueForm.invalid) return;
+    if (this.valueForm.invalid || this.isSaving) return;
+    this.errorKey = '';
     const form = this.valueForm.value;
-    const tagsArray = form.tags.split(',').map((t: string) => t.trim());
+    const safeSvg = sanitizeSvgMarkup(form.svgIcon);
+    if (!safeSvg) {
+      this.errorKey = 'ADMIN_HOME.INVALID_SVG';
+      return;
+    }
 
+    const tagsArray = form.tags.split(',').map((t: string) => t.trim());
     const cardData: ValueCard = {
       id: this.isEditingValue && this.editingValueId ? this.editingValueId : Date.now(),
       title: { en: form.titleEn, fr: form.titleFr },
       description: { en: form.descriptionEn, fr: form.descriptionFr },
-      svgIcon: form.svgIcon,
+      svgIcon: safeSvg,
       tags: tagsArray
     };
 
-    if (this.isEditingValue) {
-      this.valueService.updateValue(cardData);
-    } else {
-      this.valueService.addValue(cardData);
-    }
-    this.resetValueForm();
+    this.isSaving = true;
+    const op$ = this.isEditingValue
+      ? this.valueService.updateValue(cardData)
+      : this.valueService.addValue(cardData);
+
+    op$.subscribe({
+      next: () => {
+        this.isSaving = false;
+        this.resetValueForm();
+      },
+      error: err => {
+        this.isSaving = false;
+        this.errorKey = err?.messageKey || 'API.ERRORS.SERVER_ERROR';
+      }
+    });
   }
 
   resetValueForm() {
@@ -147,51 +184,54 @@ export class AdminHomeComponent implements OnInit {
     this.iconPreview = null;
   }
 
-  // --- GESTION SVG ---
-  onSvgFileSelected(event: any) {
-    const file = event.target.files[0];
+  // --- GESTION SVG SÉCURISÉE ---
+  onSvgFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (file && file.type === 'image/svg+xml') {
       const reader = new FileReader();
       reader.onload = () => {
-        const svgContent = this.cleanSvg(reader.result as string);
-        this.iconPreview = svgContent;
-        this.valueForm.patchValue({ svgIcon: svgContent });
+        const sanitized = this.cleanSvg(reader.result as string);
+        if (!sanitized) {
+          this.errorKey = 'ADMIN_HOME.INVALID_SVG';
+          this.iconPreview = null;
+          return;
+        }
+        this.errorKey = '';
+        this.iconPreview = sanitized;
+        this.valueForm.patchValue({ svgIcon: sanitized });
       };
       reader.readAsText(file);
     } else {
-      alert(this.translate.instant('ADMIN_HOME.INVALID_SVG'));
+      this.errorKey = 'ADMIN_HOME.INVALID_SVG';
     }
   }
 
-  onSvgCodeChange(event: any) {
-    const rawSvg = event.target.value;
+  onSvgCodeChange(event: Event) {
+    const rawSvg = (event.target as HTMLTextAreaElement).value;
     const cleanedSvg = this.cleanSvg(rawSvg);
     this.iconPreview = cleanedSvg;
-    this.valueForm.patchValue({ svgIcon: cleanedSvg }, { emitEvent: false });
+    if (cleanedSvg) {
+      this.errorKey = '';
+      this.valueForm.patchValue({ svgIcon: cleanedSvg }, { emitEvent: false });
+    } else if (rawSvg.trim()) {
+      this.errorKey = 'ADMIN_HOME.INVALID_SVG';
+    }
   }
 
-  // --- FONCTION POUR NETTOYER LE SVG (Supprime width/height en dur) ---
-  cleanSvg(svgString: string): string {
-    if (!svgString) return '';
-    // On remplace la balise <svg ...> pour forcer width/height à 100% et garder le viewBox
-    return svgString.replace(/<svg([^>]*)>/, (match, attributes) => {
-      const newAttributes = attributes
-        .replace(/width="[^"]*"/g, '')
-        .replace(/height="[^"]*"/g, '')
-        .replace(/style="[^"]*"/g, ''); // Supprime aussi les styles inline
-      return `<svg ${newAttributes} width="100%" height="100%" preserveAspectRatio="xMidYMid meet">`;
-    });
+  cleanSvg(svgString: string): string | null {
+    if (!isSafeSvg(svgString)) {
+      return null;
+    }
+    return sanitizeSvgMarkup(svgString);
   }
 
   // --- UTILITAIRES ---
-  getTranslatedText(text: any): string {
+  getTranslatedText(text: unknown): string {
     if (!text) return '';
     if (typeof text === 'string') return text;
+    const record = text as Record<string, string>;
     const lang = this.translate.currentLang() || 'en';
-    return text[lang] || text.en || text.fr || '';
-  }
-
-  getSafeHtml(svg: string): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(svg);
+    return record[lang] || record['en'] || record['fr'] || '';
   }
 }

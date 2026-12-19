@@ -34,19 +34,27 @@ export class MessagesComponent implements OnInit {
   selectMessage(msg: ContactMessage) {
     this.selectedMessage = msg;
     if (!msg.isRead) {
-      this.contactService.markAsRead(msg.id);
-      msg.isRead = true; // Mise à jour locale pour l'UI
+      this.contactService.markAsRead(msg.id).subscribe({
+        next: () => {
+          msg.isRead = true;
+        },
+        error: () => {}
+      });
     }
   }
 
   deleteMessage(id: number, event: Event) {
     event.stopPropagation(); // Empêche de sélectionner le message en cliquant sur supprimer
     if (confirm(this.translate.instant('ADMIN_MESSAGES.CONFIRM_DELETE'))) {
-      this.contactService.deleteMessage(id);
-      this.loadMessages();
-      if (this.selectedMessage?.id === id) {
-        this.selectedMessage = null;
-      }
+      this.contactService.deleteMessage(id).subscribe({
+        next: () => {
+          this.loadMessages();
+          if (this.selectedMessage?.id === id) {
+            this.selectedMessage = null;
+          }
+        },
+        error: () => {}
+      });
     }
   }
 }

@@ -1,6 +1,8 @@
 package com.engineeringportfolio.auth.controller;
 
 import com.engineeringportfolio.auth.config.AuthProperties;
+import com.engineeringportfolio.auth.config.OpenApiConfig;
+import com.engineeringportfolio.auth.dto.ApiErrorResponse;
 import com.engineeringportfolio.auth.dto.AuthResponse;
 import com.engineeringportfolio.auth.dto.LoginRequest;
 import com.engineeringportfolio.auth.dto.RefreshTokenRequest;
@@ -11,6 +13,13 @@ import com.engineeringportfolio.auth.security.JwtKeyProvider;
 import com.engineeringportfolio.auth.service.AuthService;
 import com.engineeringportfolio.auth.service.AuthService.AuthSessionResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -32,6 +41,7 @@ import java.util.Arrays;
 import java.util.Map;
 
 @RestController
+@Tag(name = "Authentication", description = "Endpoints d'inscription, connexion JWT RS256, rotation refresh token, profil et JWKS")
 public class AuthController {
 
     private final AuthService authService;
@@ -51,6 +61,12 @@ public class AuthController {
         this.objectMapper = objectMapper;
     }
 
+    @Operation(summary = "Créer un compte utilisateur", description = "Enregistre un utilisateur avec le rôle USER, émet un JWT RS256 et pose un cookie HttpOnly refresh_token.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Compte créé"),
+            @ApiResponse(responseCode = "409", description = "Email déjà utilisé", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "422", description = "Erreur de validation", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
     @PostMapping("/api/v1/auth/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         AuthSessionResult result = authService.register(request);
@@ -61,6 +77,11 @@ public class AuthController {
                 .body(result.response());
     }
 
+    @Operation(summary = "Authentifier un utilisateur", description = "Vérifie les identifiants (BCrypt), retourne un accessToken JWT RS256 et pose le cookie HttpOnly refresh_token.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Authentification réussie"),
+            @ApiResponse(responseCode = "401", description = "Identifiants invalides", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
     @PostMapping("/api/v1/auth/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthSessionResult result = authService.login(request);
@@ -71,6 +92,11 @@ public class AuthController {
                 .body(result.response());
     }
 
+    @Operation(summary = "Rafraîchir la session", description = "Effectue une rotation du refresh_token (cookie HttpOnly ou corps JSON) et détecte toute réutilisation.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Nouveau couple accessToken / refresh_token émis"),
+            @ApiResponse(responseCode = "401", description = "Refresh token invalide, expiré ou révoqué", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
     @PostMapping("/api/v1/auth/refresh")
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request) {
         String rawToken = resolveRefreshToken(request);
@@ -82,6 +108,8 @@ public class AuthController {
                 .body(result.response());
     }
 
+    @Operation(summary = "Déconnexion", description = "Révoque le refresh_token en base et place le jti de l'accessToken dans la liste noire Redis.")
+    @ApiResponse(responseCode = "204", description = "Session révoquée")
     @PostMapping("/api/v1/auth/logout")
     public ResponseEntity<Void> logout(
             HttpServletRequest request,
@@ -100,11 +128,18 @@ public class AuthController {
                 .build();
     }
 
+    @Operation(summary = "Profil de l'utilisateur connecté", security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH_SCHEME))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Profil utilisateur retourné"),
+            @ApiResponse(responseCode = "401", description = "JWT absent, invalide ou révoqué", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Utilisateur introuvable", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
     @GetMapping("/api/v1/auth/me")
     public ResponseEntity<UserDto> me(@AuthenticationPrincipal AuthPrincipal principal) {
         return ResponseEntity.ok(authService.getCurrentUser(principal.userId()));
     }
 
+    @Operation(summary = "Clés publiques JWKS (RS256)", description = "Exposition de la clé publique RSA pour permettre à l'API Gateway de vérifier les JWT sans contacter la base.")
     @GetMapping({"/api/v1/auth/.well-known/jwks.json", "/.well-known/jwks.json"})
     public ResponseEntity<Map<String, Object>> jwks() {
         return ResponseEntity.ok(jwtKeyProvider.getJwkSet());

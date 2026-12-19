@@ -16,10 +16,11 @@ export class LoginComponent {
   loginForm: FormGroup;
   errorKey = '';
   showPassword = false;
+  isSubmitting = false;
 
   constructor(
     private fb: FormBuilder,
-    private authService: AuthService,
+    public authService: AuthService,
     private router: Router
   ) {
     if (this.authService.isAuthenticated()) {
@@ -39,17 +40,25 @@ export class LoginComponent {
 
   onSubmit() {
     this.errorKey = '';
-    if (this.loginForm.invalid) {
+    if (this.loginForm.invalid || this.isSubmitting) {
       this.loginForm.markAllAsTouched();
       return;
     }
 
+    this.isSubmitting = true;
     const { email, password } = this.loginForm.value;
-    this.authService.login(email, password).subscribe(result => {
-      if (result.success && result.user) {
-        this.router.navigate([result.user.role === 'admin' ? '/admin/dashboard' : '/']);
-      } else {
-        this.errorKey = result.errorKey || 'AUTH.ERRORS.INVALID_CREDENTIALS';
+    this.authService.login(email, password).subscribe({
+      next: result => {
+        this.isSubmitting = false;
+        if (result.success && result.user) {
+          this.router.navigate([result.user.role === 'admin' ? '/admin/dashboard' : '/']);
+        } else {
+          this.errorKey = result.errorKey || 'AUTH.ERRORS.INVALID_CREDENTIALS';
+        }
+      },
+      error: () => {
+        this.isSubmitting = false;
+        this.errorKey = 'AUTH.ERRORS.SERVICE_UNAVAILABLE';
       }
     });
   }

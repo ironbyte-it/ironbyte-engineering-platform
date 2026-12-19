@@ -90,8 +90,10 @@ export class AdminBlogComponent implements OnInit {
 
   deletePost(id: number) {
     if (confirm(this.translate.instant('ADMIN_BLOG.CONFIRM_DELETE'))) {
-      this.blogService.deletePost(id);
-      this.loadPosts();
+      this.blogService.deletePost(id).subscribe({
+        next: () => this.loadPosts(),
+        error: () => {}
+      });
     }
   }
 
@@ -114,14 +116,17 @@ export class AdminBlogComponent implements OnInit {
       coverImage: formValue.coverImage
     };
 
-    if (this.isEditing) {
-      this.blogService.updatePost(postData);
-    } else {
-      this.blogService.addPost(postData);
-    }
+    const op$ = this.isEditing
+      ? this.blogService.updatePost(postData)
+      : this.blogService.addPost(postData);
 
-    this.loadPosts();
-    this.resetForm();
+    op$.subscribe({
+      next: () => {
+        this.loadPosts();
+        this.resetForm();
+      },
+      error: () => {}
+    });
   }
 
   resetForm() {

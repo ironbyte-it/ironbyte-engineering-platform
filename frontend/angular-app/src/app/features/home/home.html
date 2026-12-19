@@ -31,7 +31,9 @@
          *ngFor="let card of valueCards; let i = index"
          appScrollReveal 
          [delay]="(i * 0.1) + 's'">
-      <div class="card-icon" [innerHTML]="getSafeHtml(card.svgIcon)"></div>
+      <div class="card-icon">
+        <app-safe-svg-icon [svg]="card.svgIcon"></app-safe-svg-icon>
+      </div>
       <h3>{{ getTranslated(card.title) }}</h3>
       <p>{{ getTranslated(card.description) }}</p>
       <div class="tags">

@@ -13,7 +13,7 @@
 | **Frontend Angular (`frontend/angular-app`)** | Angular 21, SSR, i18n, SCSS | ✅ Opérationnel (mode mock) | Pages publiques + Admin prêtes ; dettes Lot 0 partiellement résolues |
 | **Infra Docker & Scripts 1-Clic** | Docker Compose, Postgres 16, Redis 7, Kafka 3.8.1, MinIO | ✅ Opérationnel (`6/6 healthy`) | Lancement unitaire ou complet via `Run-Portfolio.bat`, PowerShell, Bash et VS Code |
 | **Auth Service (`backend/auth-service`)** | Java 21, Spring Boot 3.5, Flyway, RS256, Redis, Kafka | ✅ Implémenté & Testé | 10 tests unitaires passants + validation end-to-end en conteneur |
-| **Liaison Frontend ↔ Auth réelle** | `AuthInterceptor`, `auth.service.ts`, Client GraphQL | ⏳ À faire (Fin Lot 0 / Lot 1) | `useApi` est encore à `false` dans `environment*.ts` |
+| **Liaison Frontend ↔ Auth réelle** | `authInterceptor`, `auth.service.ts` (in-memory JWT + cookie refresh), RBAC `admin/users` | ✅ Implémenté & Testé | Environnements séparés (`development` / `testing` / `production`), sans secrets ni fallback silencieux en prod ; client GraphQL reste à faire |
 | **API Gateway + BFF GraphQL** | Java, Spring Cloud Gateway, Spring for GraphQL | ⏳ À faire (Lot 1) | Point d'entrée `:8080`, routage `/api/v1/*`, `/graphql`, JWKS, Rate Limiting |
 | **Portfolio Service** | Python, FastAPI, Alembic, `portfolio_db` | ⏳ À faire (Lot 2) | Profile, Skills, Experiences, Certifications, Values, Projects |
 | **Blog & Community Service** | PHP, Laravel 11, `blog_db`, Kafka | ⏳ À faire (Lot 3) | Articles, commentaires, réactions, forum communautaire |
@@ -76,21 +76,21 @@
 ### 3.1 Fin du Lot 0 & Lot 1 — Connexion Frontend + API Gateway / BFF GraphQL
 
 #### Côté Frontend (`frontend/angular-app/`)
-- [ ] **Authentification réelle sans mock (`auth.service.ts` + `app.config.ts`) :**
-  - Créer un `AuthInterceptor` (`Authorization: Bearer <token>`, `withCredentials: true`, gestion `401` + appel automatique à `/api/v1/auth/refresh`).
-  - Stocker l'Access Token en mémoire uniquement (ne plus stocker de session en clair dans `localStorage`, supprimer les identifiants démo en mode API/prod).
-  - Câbler `logout()` sur `POST /api/v1/auth/logout`.
-- [ ] **Durcissement DataAccess & Sanitization :**
-  - Restreindre `DataAccessHelper.loadWithFallback` pour ne plus masquer les erreurs HTTP derrière les JSON locaux lorsque `environment.production === true`.
-  - Remplacer/sécuriser `bypassSecurityTrustHtml` sur les SVG `ValueCard` (`HomeComponent`).
+- [x] **Authentification réelle sans mock (`auth.service.ts` + `auth.interceptor.ts` + `app.config.ts`) :**
+  - `authInterceptor` (`Authorization: Bearer <token>`, `withCredentials: true`, refresh single-flight sur `401`, anti-boucle infinie, gestion `403`).
+  - Access Token en mémoire uniquement (aucun token ni mot de passe en clair dans `localStorage` / `sessionStorage`), stratégie démo isolée dans `demo-auth.provider.ts`, validation d'environnement au démarrage (`validateEnvironment()`).
+  - `logout$()` / `logout()` câblé sur `POST /api/v1/auth/logout`.
+- [x] **Durcissement DataAccess & Sanitization :**
+  - `DataAccessHelper` et services d'écriture (`ProfileService`, `ValueService`, `ProjectService`, `BlogService`, `CommentService`, `ContactService`, `ForumService`) n'écrivent plus les modifications non sauvegardées en local lors d'un échec API, exposent les états `loading`/`error` et l'origine des données (`Live API` / `Mock Mode` / `Mock Fallback`).
+  - `bypassSecurityTrustHtml` supprimé partout (`HomeComponent`, `SkillsComponent`, `AdminHomeComponent`) et remplacé par `svg-security.ts` + `<app-safe-svg-icon>`.
+- [ ] **À finaliser côté Frontend :**
   - Ajouter les opérations CRUD Admin dans `SkillService` et `ExperienceService` (actuellement lecture seule).
-- [ ] **Client GraphQL & Outillage QA :**
-  - Configurer un client GraphQL (Apollo Angular ou service GraphQL typé ciblant `/graphql`).
-  - Configurer ESLint et les tests E2E Playwright sur les parcours critiques.
+  - Configurer un client GraphQL (Apollo Angular ou service typé `/graphql`), ESLint et Playwright E2E.
 
 #### Côté `auth-service` (`backend/auth-service/`)
-- [ ] **Durcissement timing attack sur `/login` :** exécuter un `passwordEncoder.matches` sur un hash BCrypt factice lorsque l'email est introuvable afin de garantir un temps de réponse constant (anti-énumération).
-- [ ] **Tests d'intégration & CI :** ajouter des tests **Testcontainers** (PostgreSQL + Redis + Kafka réels) et un workflow `.github/workflows/auth-service-ci.yml` (tests, Trivy / OWASP Dependency-Check, build image).
+- [x] **Durcissement timing attack sur `/login` :** vérification BCrypt factice à coût constant lorsque l'email est introuvable.
+- [x] **Endpoints Admin RBAC & Profils séparés :** `AdminUserController` (`/api/v1/auth/admin/users`) protégé par `ROLE_ADMIN`, `application-prod.yml`, `application-test.yml`, et `ProductionSecurityValidator` (rejet au démarrage si secrets/clés/CORS/cookies prod invalides).
+- [ ] **Tests Testcontainers & CI Backend :** ajouter des tests Testcontainers (PostgreSQL + Redis + Kafka réels) et `.github/workflows/auth-service-ci.yml`.
 
 #### Nouveau service : `api-gateway` (`backend/api-gateway/`) — Lot 1
 - [ ] **Stack :** Java 21 + Spring Cloud Gateway + Spring for GraphQL (`:8080`).

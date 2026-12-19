@@ -76,6 +76,17 @@
                   "with": "src/environments/environment.development.ts"
                 }
               ]
+            },
+            "testing": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.testing.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -92,12 +103,18 @@
     },
     "development": {
       "buildTarget": "engineering-portfolio:build:development"
+    },
+    "testing": {
+      "buildTarget": "engineering-portfolio:build:testing"
     }
   },
   "defaultConfiguration": "development"
 },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "engineering-portfolio:build:testing"
+          }
         }
       }
     }

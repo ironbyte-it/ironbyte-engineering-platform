@@ -1,48 +1,99 @@
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, map, of, tap } from 'rxjs';
+import { Inject, Injectable, Optional, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
+import {
+  BehaviorSubject,
+  Observable,
+  catchError,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  tap,
+  throwError
+} from 'rxjs';
+import { environment } from '../../environments/environment';
+import { AuthResult, DemoAuthStrategy } from '../core/auth/demo-auth.models';
+import { DEMO_AUTH_STRATEGY } from '../core/auth/demo-auth.provider';
+import { SKIP_AUTH_INTERCEPTOR } from '../core/interceptors/auth.interceptor';
 import { User } from '../models/user.model';
 import { DataAccessHelper } from './data-access.helper';
 
-export interface AuthResult {
-  success: boolean;
-  user?: User;
-  errorKey?: string;
-}
+export type { AuthResult } from '../core/auth/demo-auth.models';
 
-interface AuthApiResponse {
+export interface AuthApiResponse {
   user: User;
+  accessToken?: string;
   token?: string;
-}
-
-interface StoredAccount {
-  id: number;
-  username: string;
-  email: string;
-  password: string;
+  tokenType?: string;
+  expiresIn?: number;
 }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly SESSION_KEY = 'portfolio_auth_user';
-  private readonly ACCOUNTS_KEY = 'portfolio_registered_users';
+  private readonly currentUserSubject = new BehaviorSubject<User | null>(null);
+  public readonly currentUser$ = this.currentUserSubject.asObservable();
 
-  // Fallback local credentials used ONLY when environment.useApi is false.
-  // When connected to Auth Service (Spring Boot), JWT + BCrypt + RBAC are enforced server-side.
-  public readonly DEMO_ADMIN_EMAIL = 'admin@portfolio.com';
-  private readonly DEMO_ADMIN_PASSWORD = 'Admin@123';
-
-  private currentUserSubject = new BehaviorSubject<User | null>(null);
-  public currentUser$ = this.currentUserSubject.asObservable();
+  // Access token is stored exclusively in memory (never in localStorage or sessionStorage).
+  private accessToken: string | null = null;
+  private refreshInFlight$: Observable<string> | null = null;
 
   constructor(
     private http: HttpClient,
-    private helper: DataAccessHelper
+    private helper: DataAccessHelper,
+    @Inject(PLATFORM_ID) private platformId: Object,
+    @Optional() @Inject(DEMO_AUTH_STRATEGY) private demoAuth?: DemoAuthStrategy
   ) {
-    const savedUser = this.helper.readStorage<User>(this.SESSION_KEY);
-    if (savedUser) {
-      this.currentUserSubject.next(savedUser);
+    if (this.isDemoModeEnabled && this.demoAuth) {
+      const restored = this.demoAuth.restoreSession();
+      if (restored) {
+        this.currentUserSubject.next(restored);
+      }
     }
+  }
+
+  get isApiAuthEnabled(): boolean {
+    return this.helper.useAuthApi;
+  }
+
+  get isDemoModeEnabled(): boolean {
+    return !environment.production && environment.enableDemoAuth && !this.isApiAuthEnabled && !!this.demoAuth;
+  }
+
+  getAccessToken(): string | null {
+    return this.accessToken;
+  }
+
+  /**
+   * Restores an active backend session using the HttpOnly refresh_token cookie
+   * without storing sensitive tokens in browser storage.
+   */
+  restoreSession(): Observable<User | null> {
+    if (!this.isApiAuthEnabled || !isPlatformBrowser(this.platformId)) {
+      return of(this.currentUserSubject.value);
+    }
+
+    if (this.accessToken && this.currentUserSubject.value) {
+      return of(this.currentUserSubject.value);
+    }
+
+    return this.http
+      .post<AuthApiResponse>(
+        this.helper.apiUrl('auth', '/refresh'),
+        {},
+        {
+          withCredentials: true,
+          context: new HttpContext().set(SKIP_AUTH_INTERCEPTOR, true)
+        }
+      )
+      .pipe(
+        tap(res => this.applyApiSession(res)),
+        map(res => res.user),
+        catchError(() => {
+          this.clearLocalSession();
+          return of(null);
+        })
+      );
   }
 
   login(email: string, password: string): Observable<AuthResult> {
@@ -51,20 +102,34 @@ export class AuthService {
       return of({ success: false, errorKey: 'AUTH.ERRORS.INVALID_CREDENTIALS' });
     }
 
-    if (this.helper.useApi) {
+    if (this.isApiAuthEnabled) {
       return this.http
-        .post<AuthApiResponse>(this.helper.apiUrl('auth', '/login'), {
-          email: normalizedEmail,
-          password
-        })
+        .post<AuthApiResponse>(
+          this.helper.apiUrl('auth', '/login'),
+          { email: normalizedEmail, password },
+          {
+            withCredentials: true,
+            context: new HttpContext().set(SKIP_AUTH_INTERCEPTOR, true)
+          }
+        )
         .pipe(
-          tap(res => this.setSession(res.user)),
+          tap(res => this.applyApiSession(res)),
           map(res => ({ success: true, user: res.user })),
-          catchError(() => of({ success: false, errorKey: 'AUTH.ERRORS.INVALID_CREDENTIALS' }))
+          catchError(err => of({ success: false, errorKey: this.mapLoginErrorKey(err) }))
         );
     }
 
-    return of(this.loginLocally(normalizedEmail, password));
+    if (this.isDemoModeEnabled && this.demoAuth) {
+      return this.demoAuth.login(normalizedEmail, password).pipe(
+        tap(result => {
+          if (result.success && result.user) {
+            this.currentUserSubject.next(result.user);
+          }
+        })
+      );
+    }
+
+    return of({ success: false, errorKey: 'AUTH.ERRORS.AUTH_UNAVAILABLE' });
   }
 
   register(username: string, email: string, password: string): Observable<AuthResult> {
@@ -75,26 +140,117 @@ export class AuthService {
       return of({ success: false, errorKey: 'AUTH.ERRORS.EMAIL_REQUIRED' });
     }
 
-    if (this.helper.useApi) {
+    if (this.isApiAuthEnabled) {
       return this.http
-        .post<AuthApiResponse>(this.helper.apiUrl('auth', '/register'), {
-          username: cleanUsername,
-          email: normalizedEmail,
-          password
-        })
+        .post<AuthApiResponse>(
+          this.helper.apiUrl('auth', '/register'),
+          { username: cleanUsername, email: normalizedEmail, password },
+          {
+            withCredentials: true,
+            context: new HttpContext().set(SKIP_AUTH_INTERCEPTOR, true)
+          }
+        )
         .pipe(
-          tap(res => this.setSession({ ...res.user, role: 'user' })),
-          map(res => ({ success: true, user: { ...res.user, role: 'user' as const } })),
-          catchError(() => of({ success: false, errorKey: 'AUTH.ERRORS.EMAIL_EXISTS' }))
+          tap(res => this.applyApiSession(res)),
+          map(res => ({ success: true, user: res.user })),
+          catchError(err => of({ success: false, errorKey: this.mapRegisterErrorKey(err) }))
         );
     }
 
-    return of(this.registerLocally(cleanUsername, normalizedEmail, password));
+    if (this.isDemoModeEnabled && this.demoAuth) {
+      return this.demoAuth.register(cleanUsername, normalizedEmail, password).pipe(
+        tap(result => {
+          if (result.success && result.user) {
+            this.currentUserSubject.next(result.user);
+          }
+        })
+      );
+    }
+
+    return of({ success: false, errorKey: 'AUTH.ERRORS.AUTH_UNAVAILABLE' });
+  }
+
+  refreshAccessToken(): Observable<string> {
+    if (!this.isApiAuthEnabled) {
+      return throwError(() => new Error('API authentication is not enabled.'));
+    }
+
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
+
+    this.refreshInFlight$ = this.http
+      .post<AuthApiResponse>(
+        this.helper.apiUrl('auth', '/refresh'),
+        {},
+        {
+          withCredentials: true,
+          context: new HttpContext().set(SKIP_AUTH_INTERCEPTOR, true)
+        }
+      )
+      .pipe(
+        tap(res => this.applyApiSession(res)),
+        map(res => {
+          const token = res.accessToken ?? res.token;
+          if (!token) {
+            throw new Error('Refresh response missing accessToken');
+          }
+          return token;
+        }),
+        catchError(err => {
+          this.clearLocalSession();
+          return throwError(() => err);
+        }),
+        finalize(() => {
+          this.refreshInFlight$ = null;
+        }),
+        shareReplay(1)
+      );
+
+    return this.refreshInFlight$;
+  }
+
+  fetchCurrentUser(): Observable<User> {
+    return this.http.get<User>(this.helper.apiUrl('auth', '/me')).pipe(
+      tap(user => this.currentUserSubject.next(user))
+    );
+  }
+
+  logout$(): Observable<void> {
+    const tokenForRevocation = this.accessToken;
+    this.clearLocalSession();
+
+    if (!this.isApiAuthEnabled) {
+      return of(undefined);
+    }
+
+    const headers: Record<string, string> = tokenForRevocation
+      ? { Authorization: `Bearer ${tokenForRevocation}` }
+      : {};
+
+    return this.http
+      .post<void>(
+        this.helper.apiUrl('auth', '/logout'),
+        {},
+        {
+          withCredentials: true,
+          headers,
+          context: new HttpContext().set(SKIP_AUTH_INTERCEPTOR, true)
+        }
+      )
+      .pipe(catchError(() => of(undefined)));
   }
 
   logout(): void {
+    this.logout$().subscribe();
+  }
+
+  clearLocalSession(): void {
+    this.accessToken = null;
     this.currentUserSubject.next(null);
-    this.helper.removeStorage(this.SESSION_KEY);
+    if (this.demoAuth) {
+      this.demoAuth.clearSession();
+    }
   }
 
   getCurrentUser(): User | null {
@@ -109,72 +265,25 @@ export class AuthService {
     return this.currentUserSubject.value?.role === 'admin';
   }
 
-  private loginLocally(normalizedEmail: string, password: string): AuthResult {
-    if (normalizedEmail === this.DEMO_ADMIN_EMAIL) {
-      if (password !== this.DEMO_ADMIN_PASSWORD) {
-        return { success: false, errorKey: 'AUTH.ERRORS.INVALID_CREDENTIALS' };
-      }
-
-      const adminUser: User = {
-        id: 1,
-        username: 'Othmane Admin',
-        email: this.DEMO_ADMIN_EMAIL,
-        role: 'admin'
-      };
-      this.setSession(adminUser);
-      return { success: true, user: adminUser };
-    }
-
-    const accounts = this.helper.readStorage<StoredAccount[]>(this.ACCOUNTS_KEY) ?? [];
-    const matched = accounts.find(
-      a => a.email.toLowerCase() === normalizedEmail && a.password === password
-    );
-
-    if (!matched) {
-      return { success: false, errorKey: 'AUTH.ERRORS.INVALID_CREDENTIALS' };
-    }
-
-    const regularUser: User = {
-      id: matched.id,
-      username: matched.username,
-      email: matched.email,
-      role: 'user'
-    };
-    this.setSession(regularUser);
-    return { success: true, user: regularUser };
+  private applyApiSession(res: AuthApiResponse): void {
+    const token = res.accessToken ?? res.token ?? null;
+    this.accessToken = token;
+    this.currentUserSubject.next(res.user ?? null);
   }
 
-  private registerLocally(cleanUsername: string, normalizedEmail: string, password: string): AuthResult {
-    const accounts = this.helper.readStorage<StoredAccount[]>(this.ACCOUNTS_KEY) ?? [];
-    const emailTaken =
-      normalizedEmail === this.DEMO_ADMIN_EMAIL ||
-      accounts.some(a => a.email.toLowerCase() === normalizedEmail);
-
-    if (emailTaken) {
-      return { success: false, errorKey: 'AUTH.ERRORS.EMAIL_EXISTS' };
+  private mapLoginErrorKey(err: unknown): string {
+    if (err instanceof HttpErrorResponse && (err.status === 0 || err.status >= 500)) {
+      return 'AUTH.ERRORS.SERVICE_UNAVAILABLE';
     }
-
-    const id = Date.now();
-    const newAccount: StoredAccount = {
-      id,
-      username: cleanUsername,
-      email: normalizedEmail,
-      password
-    };
-    this.helper.writeStorage(this.ACCOUNTS_KEY, [...accounts, newAccount]);
-
-    const newUser: User = {
-      id,
-      username: cleanUsername,
-      email: normalizedEmail,
-      role: 'user'
-    };
-    this.setSession(newUser);
-    return { success: true, user: newUser };
+    return 'AUTH.ERRORS.INVALID_CREDENTIALS';
   }
 
-  private setSession(user: User): void {
-    this.currentUserSubject.next(user);
-    this.helper.writeStorage(this.SESSION_KEY, user);
+  private mapRegisterErrorKey(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      if (err.status === 409) return 'AUTH.ERRORS.EMAIL_EXISTS';
+      if (err.status === 422 || err.status === 400) return 'AUTH.ERRORS.VALIDATION_FAILED';
+      if (err.status === 0 || err.status >= 500) return 'AUTH.ERRORS.SERVICE_UNAVAILABLE';
+    }
+    return 'AUTH.ERRORS.EMAIL_EXISTS';
   }
 }

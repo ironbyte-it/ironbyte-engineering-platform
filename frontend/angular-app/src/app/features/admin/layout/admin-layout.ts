@@ -2,6 +2,7 @@ import { Component, Inject, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { AuthService } from '../../../data-access/auth.service';
+import { DataAccessHelper, DataSourceOrigin } from '../../../data-access/data-access.helper';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 @Component({
@@ -13,13 +14,18 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 })
 export class AdminLayoutComponent {
   currentLang = 'en';
+  dataSource: DataSourceOrigin = 'mock';
 
   constructor(
     public authService: AuthService,
+    private helper: DataAccessHelper,
     private translate: TranslateService,
     private router: Router,
     @Inject(PLATFORM_ID) private platformId: Object
   ) {
+    this.helper.dataSource$.subscribe(origin => {
+      this.dataSource = origin;
+    });
     if (isPlatformBrowser(this.platformId)) {
       this.currentLang = localStorage.getItem('lang') || 'en';
       this.translate.use(this.currentLang);

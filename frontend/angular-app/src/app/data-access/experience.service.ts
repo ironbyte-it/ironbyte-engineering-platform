@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
-import { Observable, map, shareReplay } from 'rxjs';
+import { BehaviorSubject, Observable, filter, map } from 'rxjs';
 import { Experience, Certification } from '../models/experience.model';
-import { DataAccessHelper } from './data-access.helper';
+import { ApiOperationError, DataAccessHelper, normalizeHttpError } from './data-access.helper';
 
 interface ExperiencesPayload {
   experiences: Experience[];
@@ -12,7 +12,11 @@ interface ExperiencesPayload {
   providedIn: 'root'
 })
 export class ExperienceService {
-  private payload$?: Observable<ExperiencesPayload>;
+  private payloadSubject = new BehaviorSubject<ExperiencesPayload | null>(null);
+  private errorSubject = new BehaviorSubject<ApiOperationError | null>(null);
+  private loaded = false;
+
+  public readonly error$ = this.errorSubject.asObservable();
 
   constructor(private helper: DataAccessHelper) {}
 
@@ -25,11 +29,25 @@ export class ExperienceService {
   }
 
   private getPayload(): Observable<ExperiencesPayload> {
-    if (!this.payload$) {
-      this.payload$ = this.helper
-        .loadWithFallback<ExperiencesPayload>('portfolio', '/experiences', './data/experiences.json')
-        .pipe(shareReplay(1));
-    }
-    return this.payload$;
+    this.ensureLoaded();
+    return this.payloadSubject.asObservable().pipe(
+      filter((payload): payload is ExperiencesPayload => payload !== null)
+    );
+  }
+
+  private ensureLoaded(): void {
+    if (this.loaded) return;
+    this.loaded = true;
+    this.errorSubject.next(null);
+
+    this.helper
+      .loadWithFallback<ExperiencesPayload>('portfolio', '/experiences', './data/experiences.json')
+      .subscribe({
+        next: data => this.payloadSubject.next(data),
+        error: err => {
+          this.loaded = false;
+          this.errorSubject.next(err?.code ? err : normalizeHttpError(err));
+        }
+      });
   }
 }

@@ -259,7 +259,24 @@
       "CONFIRM_REQUIRED": "Please confirm your password.",
       "PASSWORDS_MISMATCH": "Passwords do not match.",
       "INVALID_CREDENTIALS": "Invalid email or password.",
-      "EMAIL_EXISTS": "An account with this email already exists."
+      "EMAIL_EXISTS": "An account with this email already exists.",
+      "VALIDATION_FAILED": "Please check your registration details.",
+      "SERVICE_UNAVAILABLE": "Authentication service is currently unavailable. Please try again later.",
+      "AUTH_UNAVAILABLE": "Authentication is not available in the current environment."
+    }
+  },
+  "API": {
+    "SAVING": "Saving...",
+    "SOURCE_LIVE": "Live API",
+    "SOURCE_MOCK": "Mock Mode",
+    "SOURCE_FALLBACK": "Mock Fallback (API Offline)",
+    "ERRORS": {
+      "SERVICE_UNAVAILABLE": "Backend service is unreachable. No changes were saved.",
+      "UNAUTHORIZED": "Your session has expired. Please sign in again.",
+      "FORBIDDEN": "You do not have permission to perform this action.",
+      "NOT_FOUND": "The requested resource was not found.",
+      "VALIDATION_FAILED": "Please verify the submitted fields.",
+      "SERVER_ERROR": "Unable to complete the request. Changes were not saved."
     }
   },
   "NOT_FOUND": {

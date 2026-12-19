@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, filter, map, of } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, filter, map, of, tap, throwError } from 'rxjs';
 import { BlogPost } from '../models/blog-post.model';
-import { DataAccessHelper } from './data-access.helper';
+import { DataAccessHelper, normalizeHttpError } from './data-access.helper';
 
 @Injectable({
   providedIn: 'root'
@@ -30,50 +30,46 @@ export class BlogService {
     );
   }
 
-  addPost(post: BlogPost): void {
+  addPost(post: BlogPost): Observable<BlogPost> {
     const normalized = this.normalizePost(post);
     const current = this.postsSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .post<BlogPost>(this.helper.apiUrl('blog', '/posts'), normalized)
-        .pipe(
-          map(p => this.normalizePost(p)),
-          catchError(() => of(normalized))
-        )
-        .subscribe(created => this.commitLocal([...current, created]));
-      return;
+      return this.http.post<BlogPost>(this.helper.apiUrl('blog', '/posts'), normalized).pipe(
+        map(p => this.normalizePost(p)),
+        tap(created => this.commitLocal([...current, created])),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
     this.commitLocal([...current, normalized]);
+    return of(normalized);
   }
 
-  updatePost(updatedPost: BlogPost): void {
+  updatePost(updatedPost: BlogPost): Observable<BlogPost> {
     const normalized = this.normalizePost(updatedPost);
     const current = this.postsSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
+      return this.http
         .put<BlogPost>(this.helper.apiUrl('blog', `/posts/${normalized.id}`), normalized)
         .pipe(
           map(p => this.normalizePost(p)),
-          catchError(() => of(normalized))
-        )
-        .subscribe(saved =>
-          this.commitLocal(current.map(p => (p.id === saved.id ? saved : p)))
+          tap(saved => this.commitLocal(current.map(p => (p.id === saved.id ? saved : p)))),
+          catchError(err => throwError(() => normalizeHttpError(err)))
         );
-      return;
     }
     this.commitLocal(current.map(p => (p.id === normalized.id ? normalized : p)));
+    return of(normalized);
   }
 
-  deletePost(id: number): void {
+  deletePost(id: number): Observable<void> {
     const current = this.postsSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .delete<void>(this.helper.apiUrl('blog', `/posts/${id}`))
-        .pipe(catchError(() => of(undefined)))
-        .subscribe(() => this.commitLocal(current.filter(p => p.id !== id)));
-      return;
+      return this.http.delete<void>(this.helper.apiUrl('blog', `/posts/${id}`)).pipe(
+        tap(() => this.commitLocal(current.filter(p => p.id !== id))),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
     this.commitLocal(current.filter(p => p.id !== id));
+    return of(undefined);
   }
 
   private ensureLoaded(): void {
@@ -98,7 +94,9 @@ export class BlogService {
   }
 
   private commitLocal(posts: BlogPost[]): void {
-    this.helper.writeStorage(this.STORAGE_KEY, posts);
+    if (!this.helper.useApi) {
+      this.helper.writeStorage(this.STORAGE_KEY, posts);
+    }
     this.postsSubject.next(posts);
   }
 }

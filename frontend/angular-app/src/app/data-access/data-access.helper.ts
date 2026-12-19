@@ -1,15 +1,102 @@
 import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { Observable, of, catchError, tap } from 'rxjs';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { BehaviorSubject, Observable, catchError, of, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export type ApiEndpointKey = keyof typeof environment.endpoints;
+export type DataSourceOrigin = 'mock' | 'api' | 'mock-fallback';
+
+export interface ApiOperationError {
+  status: number;
+  code: string;
+  messageKey: string;
+  message: string;
+  isNetworkError: boolean;
+}
+
+export function normalizeHttpError(err: unknown): ApiOperationError {
+  if (err instanceof HttpErrorResponse) {
+    const serverCode = typeof err.error?.code === 'string' ? err.error.code : '';
+    const isNetwork = err.status === 0;
+
+    if (isNetwork) {
+      return {
+        status: 0,
+        code: 'SERVICE_UNAVAILABLE',
+        messageKey: 'API.ERRORS.SERVICE_UNAVAILABLE',
+        message: 'Unable to reach the backend service.',
+        isNetworkError: true
+      };
+    }
+
+    if (err.status === 401) {
+      return {
+        status: 401,
+        code: serverCode || 'UNAUTHORIZED',
+        messageKey: 'API.ERRORS.UNAUTHORIZED',
+        message: 'Authentication is required.',
+        isNetworkError: false
+      };
+    }
+
+    if (err.status === 403) {
+      return {
+        status: 403,
+        code: serverCode || 'ACCESS_DENIED',
+        messageKey: 'API.ERRORS.FORBIDDEN',
+        message: 'You do not have permission to perform this action.',
+        isNetworkError: false
+      };
+    }
+
+    if (err.status === 404) {
+      return {
+        status: 404,
+        code: serverCode || 'RESOURCE_NOT_FOUND',
+        messageKey: 'API.ERRORS.NOT_FOUND',
+        message: 'The requested resource was not found.',
+        isNetworkError: false
+      };
+    }
+
+    if (err.status === 422 || err.status === 400) {
+      return {
+        status: err.status,
+        code: serverCode || 'VALIDATION_FAILED',
+        messageKey: 'API.ERRORS.VALIDATION_FAILED',
+        message: 'Please verify the submitted fields.',
+        isNetworkError: false
+      };
+    }
+
+    return {
+      status: err.status,
+      code: serverCode || 'API_ERROR',
+      messageKey: 'API.ERRORS.SERVER_ERROR',
+      message: 'A server error occurred while processing the request.',
+      isNetworkError: false
+    };
+  }
+
+  return {
+    status: 500,
+    code: 'UNKNOWN_ERROR',
+    messageKey: 'API.ERRORS.SERVER_ERROR',
+    message: 'An unexpected error occurred.',
+    isNetworkError: false
+  };
+}
 
 @Injectable({
   providedIn: 'root'
 })
 export class DataAccessHelper {
+  private readonly dataSourceSubject = new BehaviorSubject<DataSourceOrigin>(
+    environment.useApi ? 'api' : 'mock'
+  );
+  public readonly dataSource$ = this.dataSourceSubject.asObservable();
+
   constructor(
     private http: HttpClient,
     @Inject(PLATFORM_ID) private platformId: Object
@@ -19,8 +106,21 @@ export class DataAccessHelper {
     return environment.useApi;
   }
 
+  get useAuthApi(): boolean {
+    return environment.useApi || environment.useAuthApi;
+  }
+
+  get allowLocalFallback(): boolean {
+    return !environment.production && environment.allowLocalFallback;
+  }
+
+  get dataSourceOrigin(): DataSourceOrigin {
+    return this.dataSourceSubject.value;
+  }
+
   apiUrl(endpoint: ApiEndpointKey, path = ''): string {
-    return `${environment.apiGatewayUrl}${environment.endpoints[endpoint]}${path}`;
+    const baseUrl = endpoint === 'auth' ? environment.authApiUrl : environment.apiGatewayUrl;
+    return `${baseUrl}${environment.endpoints[endpoint]}${path}`;
   }
 
   readStorage<T>(key: string): T | null {
@@ -61,9 +161,23 @@ export class DataAccessHelper {
   ): Observable<T> {
     if (this.useApi) {
       return this.http.get<T>(this.apiUrl(endpoint, apiPath)).pipe(
-        catchError(() => this.loadLocal<T>(localAssetPath, storageKey))
+        tap(() => this.dataSourceSubject.next('api')),
+        catchError(err => {
+          const normalized = normalizeHttpError(err);
+          if (this.allowLocalFallback) {
+            console.warn(
+              `[DataAccessHelper] API request failed for ${endpoint}${apiPath} (${normalized.status}); using dev mock fallback.`,
+              normalized.code
+            );
+            this.dataSourceSubject.next('mock-fallback');
+            return this.loadLocal<T>(localAssetPath, storageKey);
+          }
+          return throwError(() => normalized);
+        })
       );
     }
+
+    this.dataSourceSubject.next('mock');
     return this.loadLocal<T>(localAssetPath, storageKey);
   }
 

@@ -1,16 +1,16 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SkillService } from '../../data-access/skill.service';
 import { Skill, SoftSkill, Language, Hobby } from '../../models/skill.model';
 import { Translatable } from '../../models/translatable.model';
+import { SafeSvgIconComponent } from '../../shared/components/safe-svg-icon/safe-svg-icon';
 
 @Component({
   selector: 'app-skills',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, TranslatePipe, SafeSvgIconComponent],
   templateUrl: './skills.html',
   styleUrl: './skills.scss'
 })
@@ -27,7 +27,6 @@ export class SkillsComponent implements OnInit {
 
   constructor(
     private skillService: SkillService,
-    private sanitizer: DomSanitizer,
     public translate: TranslateService
   ) {}
 
@@ -40,10 +39,6 @@ export class SkillsComponent implements OnInit {
     this.skillService.getSoftSkills().subscribe(data => this.softSkills = data);
     this.skillService.getLanguages().subscribe(data => this.languages = data);
     this.skillService.getHobbies().subscribe(data => this.hobbies = data);
-  }
-
-  getSafeHtml(svg: string): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(svg);
   }
 
   getTranslated(text: Translatable | undefined): string {

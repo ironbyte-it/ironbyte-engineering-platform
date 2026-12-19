@@ -259,7 +259,24 @@
       "CONFIRM_REQUIRED": "Veuillez confirmer votre mot de passe.",
       "PASSWORDS_MISMATCH": "Les mots de passe ne correspondent pas.",
       "INVALID_CREDENTIALS": "Email ou mot de passe incorrect.",
-      "EMAIL_EXISTS": "Un compte existe déjà avec cette adresse email."
+      "EMAIL_EXISTS": "Un compte existe déjà avec cette adresse email.",
+      "VALIDATION_FAILED": "Veuillez vérifier les informations saisies.",
+      "SERVICE_UNAVAILABLE": "Le service d'authentification est indisponible pour le moment.",
+      "AUTH_UNAVAILABLE": "L'authentification n'est pas disponible dans cet environnement."
+    }
+  },
+  "API": {
+    "SAVING": "Enregistrement...",
+    "SOURCE_LIVE": "API Réelle",
+    "SOURCE_MOCK": "Mode Mock",
+    "SOURCE_FALLBACK": "Fallback Mock (API hors ligne)",
+    "ERRORS": {
+      "SERVICE_UNAVAILABLE": "Le serveur backend est inaccessible. Aucune modification n'a été enregistrée.",
+      "UNAUTHORIZED": "Votre session a expiré. Veuillez vous reconnecter.",
+      "FORBIDDEN": "Vous n'avez pas les droits nécessaires pour effectuer cette action.",
+      "NOT_FOUND": "La ressource demandée est introuvable.",
+      "VALIDATION_FAILED": "Veuillez vérifier les champs saisis.",
+      "SERVER_ERROR": "Impossible de traiter la requête. Les modifications n'ont pas été enregistrées."
     }
   },
   "NOT_FOUND": {

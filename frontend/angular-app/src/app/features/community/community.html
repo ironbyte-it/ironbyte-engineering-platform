@@ -51,6 +51,9 @@
           <p class="success-banner" *ngIf="submitSuccess" role="status">
             {{ 'COMMUNITY.PUBLISH_SUCCESS' | translate }}
           </p>
+          <p class="error" *ngIf="errorKey" role="alert">
+            {{ errorKey | translate }}
+          </p>
         </form>
       </ng-container>
 

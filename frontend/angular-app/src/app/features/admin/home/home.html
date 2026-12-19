@@ -36,7 +36,9 @@
         <textarea formControlName="descriptionFr" rows="3"></textarea>
       </div>
 
-      <button type="submit" class="btn-primary" [disabled]="profileForm.invalid">{{ 'ADMIN_HOME.SAVE_PROFILE' | translate }}</button>
+      <button type="submit" class="btn-primary" [disabled]="profileForm.invalid || isSaving">{{ 'ADMIN_HOME.SAVE_PROFILE' | translate }}</button>
+      <p *ngIf="statusMessageKey" role="status" style="color: #10b981; margin-top: 0.75rem;">{{ statusMessageKey | translate }}</p>
+      <p *ngIf="errorKey" role="alert" style="color: #fca5a5; margin-top: 0.75rem;">{{ errorKey | translate }}</p>
     </form>
   </div>
 
@@ -90,7 +92,9 @@
           <!-- Aperçu de l'icône (sécurisé et contraint) -->
           <div class="icon-preview-box" *ngIf="iconPreview">
             <span class="preview-label">{{ 'ADMIN_HOME.PREVIEW' | translate }}</span>
-            <div class="svg-container" [innerHTML]="getSafeHtml(iconPreview)"></div>
+            <div class="svg-container">
+              <app-safe-svg-icon [svg]="iconPreview" [fillContainer]="true"></app-safe-svg-icon>
+            </div>
           </div>
         </div>
 
@@ -106,7 +110,9 @@
     <!-- Liste des cartes -->
     <div class="cards-list">
       <div class="card-item" *ngFor="let card of valueCards">
-        <div class="card-icon" [innerHTML]="getSafeHtml(card.svgIcon)"></div>
+        <div class="card-icon">
+          <app-safe-svg-icon [svg]="card.svgIcon"></app-safe-svg-icon>
+        </div>
         <div class="card-info">
             <strong>{{ getTranslatedText(card.title) }}</strong>
             <p>{{ getTranslatedText(card.description) }}</p>

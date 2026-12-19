@@ -35,6 +35,7 @@ ironbyte-engineering-platform/
 ---
 
 ## Documentation
+- [Vue d'ensemble Sécurité, Authentification & Environnements](./docs/technical-specification/AUTHENTICATION_AND_SECURITY.md)
 - [Rapport d'avancement & Roadmap](./docs/architecture/PROGRESS_REPORT.md)
 - [Vue d'ensemble Architecture](./docs/architecture/README.md)
 - [Normes API REST & GraphQL](./docs/api/README.md)

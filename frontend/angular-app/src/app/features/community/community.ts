@@ -23,6 +23,7 @@ export class CommunityComponent implements OnInit, OnDestroy {
   isLoggedIn = false;
   currentUsername = '';
   submitSuccess = false;
+  errorKey = '';
   private destroy$ = new Subject<void>();
 
   constructor(
@@ -83,18 +84,26 @@ export class CommunityComponent implements OnInit, OnDestroy {
     }
 
     const { title, content } = this.postForm.value;
-    this.forumService.createPost({
-      authorName: this.currentUsername || 'Member',
-      title,
-      content
-    });
-
-    this.postForm.reset();
-    this.submitSuccess = true;
-    setTimeout(() => (this.submitSuccess = false), 3000);
+    this.errorKey = '';
+    this.forumService
+      .createPost({
+        authorName: this.currentUsername || 'Member',
+        title,
+        content
+      })
+      .subscribe({
+        next: () => {
+          this.postForm.reset();
+          this.submitSuccess = true;
+          setTimeout(() => (this.submitSuccess = false), 3000);
+        },
+        error: err => {
+          this.errorKey = err?.messageKey || 'API.ERRORS.SERVER_ERROR';
+        }
+      });
   }
 
   upvote(postId: number): void {
-    this.forumService.upvotePost(postId);
+    this.forumService.upvotePost(postId).subscribe({ error: () => {} });
   }
 }

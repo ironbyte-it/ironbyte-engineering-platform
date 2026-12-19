@@ -22,12 +22,14 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -44,6 +46,7 @@ public class AuthService {
     private final TokenRevocationService tokenRevocationService;
     private final AuthEventPublisher eventPublisher;
     private final AuthProperties properties;
+    private final String dummyPasswordHash;
 
     public AuthService(
             UserRepository userRepository,
@@ -61,6 +64,7 @@ public class AuthService {
         this.tokenRevocationService = tokenRevocationService;
         this.eventPublisher = eventPublisher;
         this.properties = properties;
+        this.dummyPasswordHash = passwordEncoder.encode("timing-mitigation-dummy-secret");
     }
 
     @Transactional
@@ -89,8 +93,13 @@ public class AuthService {
     @Transactional
     public AuthSessionResult login(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
-        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(InvalidCredentialsException::new);
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+
+        if (user == null) {
+            // Execute constant-cost BCrypt verification to mitigate user-enumeration timing side channels.
+            passwordEncoder.matches(request.password(), dummyPasswordHash);
+            throw new InvalidCredentialsException();
+        }
 
         if (!user.isEnabled() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new InvalidCredentialsException();
@@ -164,6 +173,36 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         return UserDto.fromEntity(user);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserDto> listUsers() {
+        return userRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+                .map(UserDto::fromEntity)
+                .toList();
+    }
+
+    @Transactional
+    public UserDto updateUserRole(Long userId, Role role) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        user.setRole(role);
+        User saved = userRepository.save(user);
+        log.info("Admin updated role for userId={} to {}", saved.getId(), saved.getRole());
+        return UserDto.fromEntity(saved);
+    }
+
+    @Transactional
+    public UserDto updateUserStatus(Long userId, boolean enabled) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        user.setEnabled(enabled);
+        if (!enabled) {
+            refreshTokenRepository.revokeAllForUser(userId);
+        }
+        User saved = userRepository.save(user);
+        log.info("Admin updated enabled={} for userId={}", saved.isEnabled(), saved.getId());
+        return UserDto.fromEntity(saved);
     }
 
     private AuthSessionResult issueSession(User user, String familyId) {

@@ -19,6 +19,7 @@ export class ContactComponent implements OnInit {
   contactForm: FormGroup;
   isSubmitting = false;
   isSuccess = false;
+  errorKey = '';
 
   constructor(
     private fb: FormBuilder,
@@ -48,19 +49,26 @@ export class ContactComponent implements OnInit {
   // --------------------------------------------------------
 
   onSubmit() {
-  if (this.contactForm.invalid) return;
+    if (this.contactForm.invalid || this.isSubmitting) return;
 
-  this.isSubmitting = true;
-  
-  this.contactService.sendMessage(this.contactForm.value).subscribe(success => {
-    this.isSubmitting = false;
-    if (success) {
-      this.isSuccess = true;
-      this.contactForm.reset();
-      
-      // On cache le message de succès après 5 secondes
-      setTimeout(() => this.isSuccess = false, 5000);
-    }
-  });
-}
+    this.errorKey = '';
+    this.isSuccess = false;
+    this.isSubmitting = true;
+
+    this.contactService.sendMessage(this.contactForm.value).subscribe({
+      next: success => {
+        this.isSubmitting = false;
+        if (success) {
+          this.isSuccess = true;
+          this.contactForm.reset();
+          setTimeout(() => (this.isSuccess = false), 5000);
+        }
+      },
+      error: err => {
+        this.isSubmitting = false;
+        this.isSuccess = false;
+        this.errorKey = err?.messageKey || 'API.ERRORS.SERVER_ERROR';
+      }
+    });
+  }
 }

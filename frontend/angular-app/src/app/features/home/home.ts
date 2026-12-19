@@ -1,7 +1,6 @@
 import { Component, OnInit, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { ProfileService } from '../../data-access/profile.service';
@@ -18,11 +17,12 @@ import { BlogPost } from '../../models/blog-post.model';
 import { Translatable } from '../../models/translatable.model';
 
 import { ScrollRevealDirective } from '../../shared/directives/scroll-reveal.directive';
+import { SafeSvgIconComponent } from '../../shared/components/safe-svg-icon/safe-svg-icon';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, CommonModule, TranslatePipe, ScrollRevealDirective],
+  imports: [RouterLink, CommonModule, TranslatePipe, ScrollRevealDirective, SafeSvgIconComponent],
   templateUrl: './home.html',
   styleUrl: './home.scss'
 })
@@ -43,7 +43,6 @@ export class HomeComponent implements OnInit {
     private valueService: ValueService,
     private projectService: ProjectService,
     private blogService: BlogService,
-    private sanitizer: DomSanitizer,
     public translate: TranslateService
   ) {}
 
@@ -87,10 +86,6 @@ export class HomeComponent implements OnInit {
     if (typeof text === 'string') return text;
     const currentLang = this.translate.currentLang() || 'en';
     return text[currentLang as 'en' | 'fr'] || text['en'];
-  }
-
-  getSafeHtml(svg: string): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(svg);
   }
 
   onMouseMove(event: MouseEvent) {

@@ -46,6 +46,12 @@
       <h1>{{ 'ADMIN_LAYOUT.WELCOME_BACK' | translate }} {{ authService.getCurrentUser()?.username }}</h1>
 
       <div class="top-bar-actions">
+        <span
+          class="source-badge"
+          style="font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 999px; border: 1px solid rgba(6,182,212,0.4); color: #67e8f9;"
+        >
+          {{ ('API.SOURCE_' + (dataSource === 'api' ? 'LIVE' : dataSource === 'mock-fallback' ? 'FALLBACK' : 'MOCK')) | translate }}
+        </span>
         <!-- Changement de langue -->
         <div class="lang-switch">
           <button (click)="switchLanguage('fr')" [class.active]="currentLang === 'fr'">FR</button>

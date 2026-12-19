@@ -1,0 +1,45 @@
+# Local standalone profile (no Docker / external DB / Redis / Kafka required)
+spring:
+  datasource:
+    url: jdbc:h2:mem:auth_db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    try-it-out-enabled: true
+    persist-authorization: true
+    display-request-duration: true
+
+app:
+  kafka:
+    enabled: false
+  cookie:
+    secure: false
+    same-site: Lax
+  cors:
+    allowed-origins:
+      - http://localhost:4200
+      - http://localhost:4000
+      - http://localhost:8080
+      - http://localhost:8081
+  bootstrap-admin:
+    enabled: ${APP_BOOTSTRAP_ADMIN_ENABLED:true}
+    username: ${APP_BOOTSTRAP_ADMIN_USERNAME:Othmane Admin}
+    email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@portfolio.com}
+    password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:Admin@123}

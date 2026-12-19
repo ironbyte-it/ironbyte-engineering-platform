@@ -28,8 +28,8 @@ describe('CommunityComponent', () => {
           }
         ])
       ),
-      createPost: vi.fn(),
-      upvotePost: vi.fn()
+      createPost: vi.fn().mockReturnValue(of({})),
+      upvotePost: vi.fn().mockReturnValue(of(undefined))
     };
 
     await TestBed.configureTestingModule({

@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, filter, map, of } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, filter, map, of, tap, throwError } from 'rxjs';
 import { Project } from '../models/project.model';
-import { DataAccessHelper } from './data-access.helper';
+import { DataAccessHelper, normalizeHttpError } from './data-access.helper';
 
 @Injectable({
   providedIn: 'root'
@@ -30,42 +30,42 @@ export class ProjectService {
     );
   }
 
-  addProject(project: Project): void {
+  addProject(project: Project): Observable<Project> {
     const current = this.projectsSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .post<Project>(this.helper.apiUrl('projects'), project)
-        .pipe(catchError(() => of(project)))
-        .subscribe(created => this.commitLocal([...current, created]));
-      return;
+      return this.http.post<Project>(this.helper.apiUrl('projects'), project).pipe(
+        tap(created => this.commitLocal([...current, created])),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
     this.commitLocal([...current, project]);
+    return of(project);
   }
 
-  updateProject(updatedProject: Project): void {
+  updateProject(updatedProject: Project): Observable<Project> {
     const current = this.projectsSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
+      return this.http
         .put<Project>(this.helper.apiUrl('projects', `/${updatedProject.id}`), updatedProject)
-        .pipe(catchError(() => of(updatedProject)))
-        .subscribe(saved =>
-          this.commitLocal(current.map(p => (p.id === saved.id ? saved : p)))
+        .pipe(
+          tap(saved => this.commitLocal(current.map(p => (p.id === saved.id ? saved : p)))),
+          catchError(err => throwError(() => normalizeHttpError(err)))
         );
-      return;
     }
     this.commitLocal(current.map(p => (p.id === updatedProject.id ? updatedProject : p)));
+    return of(updatedProject);
   }
 
-  deleteProject(id: number): void {
+  deleteProject(id: number): Observable<void> {
     const current = this.projectsSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .delete<void>(this.helper.apiUrl('projects', `/${id}`))
-        .pipe(catchError(() => of(undefined)))
-        .subscribe(() => this.commitLocal(current.filter(p => p.id !== id)));
-      return;
+      return this.http.delete<void>(this.helper.apiUrl('projects', `/${id}`)).pipe(
+        tap(() => this.commitLocal(current.filter(p => p.id !== id))),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
     this.commitLocal(current.filter(p => p.id !== id));
+    return of(undefined);
   }
 
   private ensureLoaded(): void {
@@ -82,7 +82,9 @@ export class ProjectService {
   }
 
   private commitLocal(projects: Project[]): void {
-    this.helper.writeStorage(this.STORAGE_KEY, projects);
+    if (!this.helper.useApi) {
+      this.helper.writeStorage(this.STORAGE_KEY, projects);
+    }
     this.projectsSubject.next(projects);
   }
 }

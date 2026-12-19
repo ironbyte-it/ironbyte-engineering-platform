@@ -71,6 +71,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/logout"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET,
+                                "/",
                                 "/api/v1/auth/.well-known/jwks.json",
                                 "/.well-known/jwks.json",
                                 "/health/**",
@@ -78,8 +79,11 @@ public class SecurityConfig {
                                 "/actuator/info",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                "/swagger-ui.html",
+                                "/api-hub.html",
+                                "/favicon.ico"
                         ).permitAll()
+                        .requestMatchers("/api/v1/auth/admin/**", "/actuator/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

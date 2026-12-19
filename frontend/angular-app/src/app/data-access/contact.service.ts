@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, catchError, filter, map, of, tap } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, filter, map, of, tap, throwError } from 'rxjs';
 import { ContactMessage } from '../models/contact-message.model';
-import { DataAccessHelper } from './data-access.helper';
+import { DataAccessHelper, normalizeHttpError } from './data-access.helper';
 
 @Injectable({ providedIn: 'root' })
 export class ContactService {
@@ -41,11 +41,7 @@ export class ContactService {
           this.commitLocal([...current, this.normalizeMessage(saved)]);
         }),
         map(() => true),
-        catchError(() => {
-          const current = this.messagesSubject.value ?? [];
-          this.commitLocal([...current, newMessage]);
-          return of(true);
-        })
+        catchError(err => throwError(() => normalizeHttpError(err)))
       );
     }
 
@@ -54,30 +50,28 @@ export class ContactService {
     return of(true);
   }
 
-  markAsRead(id: number): void {
+  markAsRead(id: number): Observable<void> {
     const current = this.messagesSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .patch<void>(this.helper.apiUrl('contact', `/messages/${id}/read`), {})
-        .pipe(catchError(() => of(undefined)))
-        .subscribe(() =>
-          this.commitLocal(current.map(m => (m.id === id ? { ...m, isRead: true } : m)))
-        );
-      return;
+      return this.http.patch<void>(this.helper.apiUrl('contact', `/messages/${id}/read`), {}).pipe(
+        tap(() => this.commitLocal(current.map(m => (m.id === id ? { ...m, isRead: true } : m)))),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
     this.commitLocal(current.map(m => (m.id === id ? { ...m, isRead: true } : m)));
+    return of(undefined);
   }
 
-  deleteMessage(id: number): void {
+  deleteMessage(id: number): Observable<void> {
     const current = this.messagesSubject.value ?? [];
     if (this.helper.useApi) {
-      this.http
-        .delete<void>(this.helper.apiUrl('contact', `/messages/${id}`))
-        .pipe(catchError(() => of(undefined)))
-        .subscribe(() => this.commitLocal(current.filter(m => m.id !== id)));
-      return;
+      return this.http.delete<void>(this.helper.apiUrl('contact', `/messages/${id}`)).pipe(
+        tap(() => this.commitLocal(current.filter(m => m.id !== id))),
+        catchError(err => throwError(() => normalizeHttpError(err)))
+      );
     }
     this.commitLocal(current.filter(m => m.id !== id));
+    return of(undefined);
   }
 
   private ensureLoaded(): void {
@@ -94,9 +88,19 @@ export class ContactService {
         .get<ContactMessage[]>(this.helper.apiUrl('contact', '/messages'))
         .pipe(
           map(items => items.map(m => this.normalizeMessage(m))),
-          catchError(() => of(localMessages()))
+          catchError(err => {
+            if (this.helper.allowLocalFallback) {
+              return of(localMessages());
+            }
+            return throwError(() => normalizeHttpError(err));
+          })
         )
-        .subscribe(data => this.messagesSubject.next(data));
+        .subscribe({
+          next: data => this.messagesSubject.next(data),
+          error: () => {
+            this.loaded = false;
+          }
+        });
       return;
     }
 
@@ -111,7 +115,9 @@ export class ContactService {
   }
 
   private commitLocal(messages: ContactMessage[]): void {
-    this.helper.writeStorage(this.STORAGE_KEY, messages);
+    if (!this.helper.useApi) {
+      this.helper.writeStorage(this.STORAGE_KEY, messages);
+    }
     this.messagesSubject.next(messages);
   }
 }

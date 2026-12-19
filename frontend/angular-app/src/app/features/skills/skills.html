@@ -35,7 +35,9 @@
     <h2 class="section-title">{{ 'SKILLS.SOFT_TITLE' | translate }}</h2>
     <div class="soft-skills-grid">
       <div class="soft-card glass-card" *ngFor="let soft of softSkills">
-        <div class="soft-icon" [innerHTML]="getSafeHtml(soft.icon)"></div>
+        <div class="soft-icon">
+          <app-safe-svg-icon [svg]="soft.icon"></app-safe-svg-icon>
+        </div>
         <h3>{{ getTranslated(soft.title) }}</h3>
         <p>{{ getTranslated(soft.description) }}</p>
       </div>
@@ -66,7 +68,9 @@
       <h2 class="section-title">{{ 'SKILLS.HOBBIES_TITLE' | translate }}</h2>
       <div class="hobbies-grid">
         <div class="hobby-card glass-card" *ngFor="let hobby of hobbies">
-          <div class="hobby-icon" [innerHTML]="getSafeHtml(hobby.icon)"></div>
+          <div class="hobby-icon">
+            <app-safe-svg-icon [svg]="hobby.icon"></app-safe-svg-icon>
+          </div>
           <span>{{ getTranslated(hobby.name) }}</span>
         </div>
       </div>
