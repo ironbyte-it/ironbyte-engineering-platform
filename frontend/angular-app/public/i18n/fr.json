@@ -30,7 +30,7 @@
     "CERTIFICATIONS": "Certifications",
     "CURRENT": "En cours"
   },
-    "SKILLS": {
+  "SKILLS": {
     "TITLE": "Stack Technique",
     "SUBTITLE": "Les technologies que je maîtrise",
     "SEARCH": "Rechercher une technologie...",
@@ -47,8 +47,8 @@
     "OVERVIEW": "Aperçu du projet",
     "ARCHITECTURE": "Architecture",
     "CHALLENGES": "Défis & Apprentissages"
-  },  
-    "BLOG": {
+  },
+  "BLOG": {
     "TITLE": "Mon Blog Technique",
     "SUBTITLE": "Articles, tutoriels et retours d'expérience",
     "SEARCH": "Rechercher un article...",
@@ -60,7 +60,7 @@
     "POST_COMMENT": "Publier le commentaire",
     "LOGIN_TO_COMMENT": "Vous devez être connecté pour laisser un commentaire."
   },
-    "CONTACT": {
+  "CONTACT": {
     "TITLE": "Me Contacter",
     "SUBTITLE": "Discutons de votre prochain projet",
     "SEND_MESSAGE": "Envoyer un message",
@@ -87,7 +87,7 @@
     "VIEW_SITE": "Voir le site",
     "LOADING": "Chargement des données..."
   },
-    "HOME": {
+  "HOME": {
     "FEATURED_PROJECTS": "Projets en Vedette",
     "FEATURED_PROJECTS_SUB": "Une sélection de mes meilleures réalisations",
     "VIEW_ALL_PROJECTS": "Voir tous les projets",
@@ -301,5 +301,9 @@
     "LOGIN_REQUIRED": "Connectez-vous pour lancer une discussion.",
     "NO_POSTS": "Aucune discussion ne correspond à votre recherche.",
     "REPLIES": "réponses"
+  },
+  "COMMON": {
+    "IMAGE_INVALID_TYPE": "Image non supportée. Utilisez PNG, JPEG ou WebP.",
+    "IMAGE_TOO_LARGE": "Image trop volumineuse (2 Mo maximum)."
   }
 }

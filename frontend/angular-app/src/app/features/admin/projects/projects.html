@@ -46,7 +46,8 @@
       <!-- UPLOAD D'IMAGE -->
       <div class="form-group">
         <label>{{ 'ADMIN_PROJECTS.FORM_COVER_IMAGE' | translate }}</label>
-        <input type="file" (change)="onFileSelected($event)" accept="image/*" class="file-input">
+        <input type="file" (change)="onFileSelected($event)" accept="image/png,image/jpeg,image/webp" class="file-input">
+        <p class="field-error" role="alert" *ngIf="imageError">{{ (imageError === 'size' ? 'COMMON.IMAGE_TOO_LARGE' : 'COMMON.IMAGE_INVALID_TYPE') | translate }}</p>
         
         <div class="image-preview" *ngIf="imagePreview">
           <img [src]="imagePreview" [alt]="'ADMIN_PROJECTS.PREVIEW_ALT' | translate">

@@ -1,0 +1,204 @@
+diff --git a/frontend/angular-app/src/app/core/auth/demo-auth.provider.ts b/frontend/angular-app/src/app/core/auth/demo-auth.provider.ts
+index 8cf12ce..dc63e2b 100644
+--- a/frontend/angular-app/src/app/core/auth/demo-auth.provider.ts
++++ b/frontend/angular-app/src/app/core/auth/demo-auth.provider.ts
+@@ -23,25 +23,25 @@ interface StoredDemoProfile {
+   role: 'user';
+ }
+ 
+-function canUseLocalStorage(): boolean {
+-  return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
++function canUseStorage(): boolean {
++  return typeof window !== 'undefined' && typeof sessionStorage !== 'undefined';
+ }
+ 
+ function readJson<T>(key: string): T | null {
+-  if (!canUseLocalStorage()) return null;
+-  const raw = localStorage.getItem(key);
++  if (!canUseStorage()) return null;
++  const raw = sessionStorage.getItem(key);
+   if (!raw) return null;
+   try {
+     return JSON.parse(raw) as T;
+   } catch {
+-    localStorage.removeItem(key);
++    sessionStorage.removeItem(key);
+     return null;
+   }
+ }
+ 
+ function writeJson<T>(key: string, value: T): void {
+-  if (!canUseLocalStorage()) return;
+-  localStorage.setItem(key, JSON.stringify(value));
++  if (!canUseStorage()) return;
++  sessionStorage.setItem(key, JSON.stringify(value));
+ }
+ 
+ function hashDemoSecret(email: string, password: string): string {
+@@ -150,8 +150,8 @@ export function createDemoAuthProvider(seedAccounts: DemoSeedAccount[]): Provide
+     },
+ 
+     clearSession(): void {
+-      if (canUseLocalStorage()) {
+-        localStorage.removeItem(DEMO_SESSION_KEY);
++      if (canUseStorage()) {
++        sessionStorage.removeItem(DEMO_SESSION_KEY);
+       }
+     }
+   };
+diff --git a/frontend/angular-app/src/app/data-access/contact.service.ts b/frontend/angular-app/src/app/data-access/contact.service.ts
+index f15c25f..b107c30 100644
+--- a/frontend/angular-app/src/app/data-access/contact.service.ts
++++ b/frontend/angular-app/src/app/data-access/contact.service.ts
+@@ -115,9 +115,7 @@ export class ContactService {
+   }
+ 
+   private commitLocal(messages: ContactMessage[]): void {
+-    if (!this.helper.useApi) {
+-      this.helper.writeStorage(this.STORAGE_KEY, messages);
+-    }
++    // Contact messages contain personal data: keep them in memory only, never in browser storage.
+     this.messagesSubject.next(messages);
+   }
+ }
+diff --git a/frontend/angular-app/src/app/data-access/data-access.helper.ts b/frontend/angular-app/src/app/data-access/data-access.helper.ts
+index 343cf56..bede096 100644
+--- a/frontend/angular-app/src/app/data-access/data-access.helper.ts
++++ b/frontend/angular-app/src/app/data-access/data-access.helper.ts
+@@ -100,7 +100,34 @@ export class DataAccessHelper {
+   constructor(
+     private http: HttpClient,
+     @Inject(PLATFORM_ID) private platformId: Object
+-  ) {}
++  ) {
++    this.purgeLegacyLocalStorage();
++  }
++
++  /**
++   * Mock-mode data lives in sessionStorage only (cleared when the tab closes) and is never
++   * persisted at all in production builds.
++   */
++  private get storage(): Storage | null {
++    if (environment.production || !isPlatformBrowser(this.platformId)) {
++      return null;
++    }
++    return sessionStorage;
++  }
++
++  /** Removes data written to localStorage by older versions of the app (privacy clean-up). */
++  private purgeLegacyLocalStorage(): void {
++    if (!isPlatformBrowser(this.platformId)) {
++      return;
++    }
++    try {
++      Object.keys(localStorage)
++        .filter(key => key.startsWith('portfolio_'))
++        .forEach(key => localStorage.removeItem(key));
++    } catch {
++      // Storage may be blocked (private mode / policy): nothing to clean.
++    }
++  }
+ 
+   get useApi(): boolean {
+     return environment.useApi;
+@@ -124,33 +151,32 @@ export class DataAccessHelper {
+   }
+ 
+   readStorage<T>(key: string): T | null {
+-    if (!isPlatformBrowser(this.platformId)) {
++    const store = this.storage;
++    if (!store) {
+       return null;
+     }
+-    const raw = localStorage.getItem(key);
++    const raw = store.getItem(key);
+     if (!raw) {
+       return null;
+     }
+     try {
+       return JSON.parse(raw) as T;
+     } catch {
+-      localStorage.removeItem(key);
++      store.removeItem(key);
+       return null;
+     }
+   }
+ 
+   writeStorage<T>(key: string, value: T): void {
+-    if (!isPlatformBrowser(this.platformId)) {
+-      return;
++    try {
++      this.storage?.setItem(key, JSON.stringify(value));
++    } catch {
++      // Quota exceeded or storage blocked: mock data simply stays in memory.
+     }
+-    localStorage.setItem(key, JSON.stringify(value));
+   }
+ 
+   removeStorage(key: string): void {
+-    if (!isPlatformBrowser(this.platformId)) {
+-      return;
+-    }
+-    localStorage.removeItem(key);
++    this.storage?.removeItem(key);
+   }
+ 
+   loadWithFallback<T>(
+diff --git a/frontend/angular-app/src/app/features/admin/layout/admin-layout.ts b/frontend/angular-app/src/app/features/admin/layout/admin-layout.ts
+index 05b3710..ad4cc69 100644
+--- a/frontend/angular-app/src/app/features/admin/layout/admin-layout.ts
++++ b/frontend/angular-app/src/app/features/admin/layout/admin-layout.ts
+@@ -27,7 +27,7 @@ export class AdminLayoutComponent {
+       this.dataSource = origin;
+     });
+     if (isPlatformBrowser(this.platformId)) {
+-      this.currentLang = localStorage.getItem('lang') || 'en';
++      this.currentLang = this.readSavedLang();
+       this.translate.use(this.currentLang);
+     }
+   }
+@@ -49,4 +49,13 @@ export class AdminLayoutComponent {
+     const user = this.authService.getCurrentUser();
+     return user && user.username ? user.username.charAt(0).toUpperCase() : '?';
+   }
+-}
+\ No newline at end of file
++
++  private readSavedLang(): 'fr' | 'en' {
++    try {
++      const saved = localStorage.getItem('lang');
++      return saved === 'fr' || saved === 'en' ? saved : 'en';
++    } catch {
++      return 'en';
++    }
++  }
++}
+diff --git a/frontend/angular-app/src/app/layout/header/header.ts b/frontend/angular-app/src/app/layout/header/header.ts
+index 884cb31..7f6dc28 100644
+--- a/frontend/angular-app/src/app/layout/header/header.ts
++++ b/frontend/angular-app/src/app/layout/header/header.ts
+@@ -26,7 +26,7 @@ export class Header implements OnInit {
+ 
+   ngOnInit() {
+     if (isPlatformBrowser(this.platformId)) {
+-      const savedLang = localStorage.getItem('lang') || 'en';
++      const savedLang = this.readSavedLang();
+       this.currentLang = savedLang;
+       this.translate.use(savedLang);
+     }
+@@ -72,4 +72,13 @@ export class Header implements OnInit {
+       this.isMenuOpen = false;
+     }
+   }
+-}
+\ No newline at end of file
++
++  private readSavedLang(): 'fr' | 'en' {
++    try {
++      const saved = localStorage.getItem('lang');
++      return saved === 'fr' || saved === 'en' ? saved : 'en';
++    } catch {
++      return 'en';
++    }
++  }
++}

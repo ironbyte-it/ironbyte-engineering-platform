@@ -1,0 +1,875 @@
+diff --git a/.github/workflows/frontend-ci.yml b/.github/workflows/frontend-ci.yml
+index db58df4..fb58191 100644
+--- a/.github/workflows/frontend-ci.yml
++++ b/.github/workflows/frontend-ci.yml
+@@ -41,6 +41,12 @@ jobs:
+       - name: Build Angular SSR bundle
+         run: npm run build
+ 
+-      - name: Audit production dependencies
++      - name: Audit production dependencies (blocking)
+         run: npm audit --omit=dev --audit-level=high
++
++      - name: Audit all dependencies (informational, dev tooling)
++        run: npm audit --audit-level=high
+         continue-on-error: true
++
++      - name: Docker build check
++        run: docker build -t engineering-portfolio-frontend:ci .
+diff --git a/frontend/angular-app/.dockerignore b/frontend/angular-app/.dockerignore
+new file mode 100644
+index 0000000..944f248
+--- /dev/null
++++ b/frontend/angular-app/.dockerignore
+@@ -0,0 +1,7 @@
++node_modules
++dist
++.angular
++.git
++.vscode
++*.log
++coverage
+diff --git a/frontend/angular-app/Dockerfile b/frontend/angular-app/Dockerfile
+new file mode 100644
+index 0000000..fa8e64f
+--- /dev/null
++++ b/frontend/angular-app/Dockerfile
+@@ -0,0 +1,20 @@
++# syntax=docker/dockerfile:1
++# ---- build ----
++FROM node:22-alpine AS build
++WORKDIR /app
++COPY package.json package-lock.json ./
++RUN npm ci --no-audit --no-fund
++COPY . .
++RUN npm run build -- --configuration production
++
++# ---- runtime ----
++FROM node:22-alpine AS runtime
++ENV NODE_ENV=production PORT=4000
++WORKDIR /app
++# The SSR bundle is self-contained (dependencies are inlined by the Angular builder).
++COPY --from=build --chown=node:node /app/dist/engineering-portfolio ./dist/engineering-portfolio
++USER node
++EXPOSE 4000
++HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
++  CMD wget -qO- http://127.0.0.1:4000/health || exit 1
++CMD ["node", "dist/engineering-portfolio/server/server.mjs"]
+diff --git a/frontend/angular-app/angular.json b/frontend/angular-app/angular.json
+index 7f95751..87f0188 100644
+--- a/frontend/angular-app/angular.json
++++ b/frontend/angular-app/angular.json
+@@ -41,7 +41,7 @@
+             "server": "src/main.server.ts",
+             "outputMode": "server",
+             "security": {
+-              "allowedHosts": []
++              "allowedHosts": ["othmanechaikhi.cv", "www.othmanechaikhi.cv"]
+             },
+             "ssr": {
+               "entry": "src/server.ts"
+@@ -93,10 +93,6 @@
+         },
+         "serve": {
+   "builder": "@angular/build:dev-server",
+-  "options": {
+-    "allowedHosts": true
+-
+-  },
+   "configurations": {
+     "production": {
+       "buildTarget": "engineering-portfolio:build:production"
+diff --git a/frontend/angular-app/package-lock.json b/frontend/angular-app/package-lock.json
+index 01ea3ce..4348393 100644
+--- a/frontend/angular-app/package-lock.json
++++ b/frontend/angular-app/package-lock.json
+@@ -548,7 +548,6 @@
+       "resolved": "https://registry.npmjs.org/@angular/common/-/common-21.2.25.tgz",
+       "integrity": "sha512-1oxSrFqMyJF6xYXBDrciZSe3A67E5feYQXhmxH3d0hLe0wWM/pFZTvCvSnA65wHj8NTonuI7/HMBPwRKddHoGw==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.3.0"
+       },
+@@ -565,7 +564,6 @@
+       "resolved": "https://registry.npmjs.org/@angular/compiler/-/compiler-21.2.25.tgz",
+       "integrity": "sha512-jR/TiwrHeLEOPT3fVp9q14UkCsBNni8xUIfof8F7JZW4Ze7/LpTLI2OWxajckWmR0+kCKam5RhWeFd5m/F553Q==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.3.0"
+       },
+@@ -579,7 +577,6 @@
+       "integrity": "sha512-5qMekFc1QNJ7zxTqekOTRnY9WgYSo5nfqED14sou15uScepL+yDM07UrvVsR94CGc78/nhevYWLXbb4iPPZ00Q==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@babel/core": "7.29.7",
+         "@jridgewell/sourcemap-codec": "^1.4.14",
+@@ -612,7 +609,6 @@
+       "resolved": "https://registry.npmjs.org/@angular/core/-/core-21.2.25.tgz",
+       "integrity": "sha512-cku7EX0igTPnuqEWZ1NiQY4Pn1g2xBljQSk1+bXRKnudJiZCK8e1u2v0byNzWuKwmdz7kKXjz71o224HrtccVA==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.3.0"
+       },
+@@ -657,7 +653,6 @@
+       "resolved": "https://registry.npmjs.org/@angular/platform-browser/-/platform-browser-21.2.25.tgz",
+       "integrity": "sha512-hQgeKZiKt42P+jcf9j7o3c1GSOwOXrAYX2hXCs4A0+/AQ1neAQ20bjjUAgz1fGC4P3bNdurw1ZLLhMA+ZBKPtg==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.3.0"
+       },
+@@ -680,7 +675,6 @@
+       "resolved": "https://registry.npmjs.org/@angular/platform-server/-/platform-server-21.2.25.tgz",
+       "integrity": "sha512-v7htAtnYrSqlST9G563WSMTLa5QsWK+4dC1FCnA1STuU35sgsVAaxoa+62MLlt+X7nvKT4X+S9ZDpP8c4hegNA==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.3.0",
+         "xhr2": "^0.2.0"
+@@ -701,7 +695,6 @@
+       "resolved": "https://registry.npmjs.org/@angular/router/-/router-21.2.25.tgz",
+       "integrity": "sha512-85ZwJCBEpaXBmezusZLlgW2JzEEByzerlWT34I6IK/ZN4AKG8m2B/vlbTkKmHuzCOGWx1L7xFtPg/URkGGKwSA==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.3.0"
+       },
+@@ -720,7 +713,6 @@
+       "resolved": "https://registry.npmjs.org/@angular/ssr/-/ssr-21.2.27.tgz",
+       "integrity": "sha512-akUsoIU29t6G5P3hCk6rM0uKa7zqCLvhxIGpDmCJINobr/UP92cCTbfTEpZHHyEF687nqvRlbfViWcgCx5ZF0A==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.3.0"
+       },
+@@ -825,7 +817,6 @@
+       "integrity": "sha512-RgHBCvtjbOK2gXSNBNIkNoEc9qoVEtau3hj8gEqKQuL3HZAibKarWFEI3Lfm6EYKkLalOh8eSrj9b+ch9H/VBA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@babel/code-frame": "^7.29.7",
+         "@babel/generator": "^7.29.7",
+@@ -1189,7 +1180,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=20.19.0"
+       },
+@@ -1238,7 +1228,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=20.19.0"
+       }
+@@ -1250,6 +1239,31 @@
+       "dev": true,
+       "license": "Apache-2.0"
+     },
++    "node_modules/@emnapi/core": {
++      "version": "1.11.3",
++      "resolved": "https://registry.npmjs.org/@emnapi/core/-/core-1.11.3.tgz",
++      "integrity": "sha512-zLpS5asjEb7lq8jYLq37N6XKaE41DIexlY1rF/z4/tIl3wo13Sqm28fRyfIsKZD+NZ8mM5RoKkpW/rBcuoSZSg==",
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "peer": true,
++      "dependencies": {
++        "@emnapi/wasi-threads": "1.2.3",
++        "tslib": "^2.4.0"
++      }
++    },
++    "node_modules/@emnapi/runtime": {
++      "version": "1.11.3",
++      "resolved": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-1.11.3.tgz",
++      "integrity": "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==",
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "peer": true,
++      "dependencies": {
++        "tslib": "^2.4.0"
++      }
++    },
+     "node_modules/@emnapi/wasi-threads": {
+       "version": "1.2.3",
+       "resolved": "https://registry.npmjs.org/@emnapi/wasi-threads/-/wasi-threads-1.2.3.tgz",
+@@ -1257,6 +1271,7 @@
+       "dev": true,
+       "license": "MIT",
+       "optional": true,
++      "peer": true,
+       "dependencies": {
+         "tslib": "^2.4.0"
+       }
+@@ -1988,7 +2003,6 @@
+       "integrity": "sha512-Dx/y9bCQcXLI5ooQ5KyvA4FTgeo2jYj/7plWfV5Ak5wDPKQZgudKez2ixyfz7tKXzcJciTxqLeK7R9HItwiByg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@inquirer/checkbox": "^4.3.2",
+         "@inquirer/confirm": "^5.1.21",
+@@ -2783,7 +2797,6 @@
+       "resolved": "https://registry.npmjs.org/@ngx-translate/core/-/core-18.0.0.tgz",
+       "integrity": "sha512-Z9u9AXaeuyeHHimivvJQvhal/LJNB+5tlH+FimSU4QQ61FrtRDqgyn6nfFbc6Cb+59NDZdsh4QeTJyPCldFUwA==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.3.0"
+       },
+@@ -4156,7 +4169,6 @@
+       "integrity": "sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "undici-types": "~6.21.0"
+       }
+@@ -4642,7 +4654,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "baseline-browser-mapping": "^2.11.26",
+         "caniuse-lite": "^1.0.30001813",
+@@ -4791,7 +4802,6 @@
+       "integrity": "sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "readdirp": "^5.0.0"
+       },
+@@ -5800,7 +5810,6 @@
+       "integrity": "sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=16.9.0"
+       }
+@@ -6137,7 +6146,6 @@
+       "integrity": "sha512-0+MoQNYyr2rBHqO1xilltfDjV9G7ymYGlAUazgcDLQaUf8JDHbuGwsxN6U9qWaElZ4w1B2r7yEGIL3GdeW3Rug==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@acemir/cssom": "^0.9.31",
+         "@asamuzakjp/dom-selector": "^6.8.1",
+@@ -7381,7 +7389,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "nanoid": "^3.3.20",
+         "picocolors": "^1.1.1",
+@@ -7676,7 +7683,6 @@
+       "resolved": "https://registry.npmjs.org/rxjs/-/rxjs-7.8.2.tgz",
+       "integrity": "sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==",
+       "license": "Apache-2.0",
+-      "peer": true,
+       "dependencies": {
+         "tslib": "^2.1.0"
+       }
+@@ -8297,8 +8303,7 @@
+       "version": "2.8.1",
+       "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.8.1.tgz",
+       "integrity": "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==",
+-      "license": "0BSD",
+-      "peer": true
++      "license": "0BSD"
+     },
+     "node_modules/tuf-js": {
+       "version": "4.1.0",
+@@ -8352,7 +8357,6 @@
+       "integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==",
+       "dev": true,
+       "license": "Apache-2.0",
+-      "peer": true,
+       "bin": {
+         "tsc": "bin/tsc",
+         "tsserver": "bin/tsserver"
+@@ -8443,7 +8447,6 @@
+       "integrity": "sha512-4XP60spRGjSZFf1qYH+dJIkK2znL3zQfl9KkOV9MkkRR/3Dls0dxaBsQPTloEc5BLXWPL9vsOxopxyKoMmDueg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "esbuild": "^0.27.0 || ^0.28.0",
+         "fdir": "^6.5.0",
+@@ -8519,7 +8522,6 @@
+       "integrity": "sha512-5eWdz2yb3ajxWF3C8C4TjkXl7FGm3n2E/VlazALrQHzK7nYMSGFnCZto0bbPNl77AwkOZVLk0YnBAejUu0NiWA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@vitest/expect": "4.1.12",
+         "@vitest/mocker": "4.1.12",
+@@ -8902,7 +8904,6 @@
+       "integrity": "sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "funding": {
+         "url": "https://github.com/sponsors/colinhacks"
+       }
+diff --git a/frontend/angular-app/package.json b/frontend/angular-app/package.json
+index f37919e..aec6694 100644
+--- a/frontend/angular-app/package.json
++++ b/frontend/angular-app/package.json
+@@ -7,7 +7,9 @@
+     "build": "ng build",
+     "watch": "ng build --watch --configuration development",
+     "test": "ng test",
+-    "serve:ssr:engineering-portfolio": "node dist/engineering-portfolio/server/server.mjs"
++    "serve:ssr:engineering-portfolio": "node dist/engineering-portfolio/server/server.mjs",
++    "audit:prod": "npm audit --omit=dev --audit-level=high",
++    "test:ci": "ng test --watch=false"
+   },
+   "private": true,
+   "packageManager": "npm@11.6.2",
+@@ -39,5 +41,8 @@
+     "prettier": "^3.8.1",
+     "typescript": "~5.9.2",
+     "vitest": "^4.0.8"
++  },
++  "engines": {
++    "node": ">=22.12.0"
+   }
+ }
+diff --git a/frontend/angular-app/public/i18n/en.json b/frontend/angular-app/public/i18n/en.json
+index 79039fa..5728cec 100644
+--- a/frontend/angular-app/public/i18n/en.json
++++ b/frontend/angular-app/public/i18n/en.json
+@@ -30,7 +30,7 @@
+     "CERTIFICATIONS": "Certifications",
+     "CURRENT": "Current"
+   },
+-    "SKILLS": {
++  "SKILLS": {
+     "TITLE": "Technical Stack",
+     "SUBTITLE": "Technologies I master",
+     "SEARCH": "Search for a technology...",
+@@ -48,7 +48,7 @@
+     "ARCHITECTURE": "Architecture",
+     "CHALLENGES": "Challenges & Learnings"
+   },
+-    "BLOG": {
++  "BLOG": {
+     "TITLE": "My Tech Blog",
+     "SUBTITLE": "Articles, tutorials and feedback",
+     "SEARCH": "Search for an article...",
+@@ -60,7 +60,7 @@
+     "POST_COMMENT": "Post Comment",
+     "LOGIN_TO_COMMENT": "You must be logged in to post a comment."
+   },
+-    "CONTACT": {
++  "CONTACT": {
+     "TITLE": "Contact Me",
+     "SUBTITLE": "Let's discuss your next project",
+     "SEND_MESSAGE": "Send a Message",
+@@ -87,7 +87,7 @@
+     "VIEW_SITE": "View Live Site",
+     "LOADING": "Loading dashboard data..."
+   },
+-    "HOME": {
++  "HOME": {
+     "FEATURED_PROJECTS": "Featured Projects",
+     "FEATURED_PROJECTS_SUB": "A selection of my best work",
+     "VIEW_ALL_PROJECTS": "View all projects",
+@@ -301,5 +301,9 @@
+     "LOGIN_REQUIRED": "Sign in to start a discussion or reply to the community.",
+     "NO_POSTS": "No discussions match your search.",
+     "REPLIES": "replies"
++  },
++  "COMMON": {
++    "IMAGE_INVALID_TYPE": "Unsupported image. Use PNG, JPEG or WebP.",
++    "IMAGE_TOO_LARGE": "Image too large (2 MB maximum)."
+   }
+-}
+\ No newline at end of file
++}
+diff --git a/frontend/angular-app/public/i18n/fr.json b/frontend/angular-app/public/i18n/fr.json
+index 6d0e3b3..6d229ad 100644
+--- a/frontend/angular-app/public/i18n/fr.json
++++ b/frontend/angular-app/public/i18n/fr.json
+@@ -30,7 +30,7 @@
+     "CERTIFICATIONS": "Certifications",
+     "CURRENT": "En cours"
+   },
+-    "SKILLS": {
++  "SKILLS": {
+     "TITLE": "Stack Technique",
+     "SUBTITLE": "Les technologies que je maîtrise",
+     "SEARCH": "Rechercher une technologie...",
+@@ -47,8 +47,8 @@
+     "OVERVIEW": "Aperçu du projet",
+     "ARCHITECTURE": "Architecture",
+     "CHALLENGES": "Défis & Apprentissages"
+-  },  
+-    "BLOG": {
++  },
++  "BLOG": {
+     "TITLE": "Mon Blog Technique",
+     "SUBTITLE": "Articles, tutoriels et retours d'expérience",
+     "SEARCH": "Rechercher un article...",
+@@ -60,7 +60,7 @@
+     "POST_COMMENT": "Publier le commentaire",
+     "LOGIN_TO_COMMENT": "Vous devez être connecté pour laisser un commentaire."
+   },
+-    "CONTACT": {
++  "CONTACT": {
+     "TITLE": "Me Contacter",
+     "SUBTITLE": "Discutons de votre prochain projet",
+     "SEND_MESSAGE": "Envoyer un message",
+@@ -87,7 +87,7 @@
+     "VIEW_SITE": "Voir le site",
+     "LOADING": "Chargement des données..."
+   },
+-    "HOME": {
++  "HOME": {
+     "FEATURED_PROJECTS": "Projets en Vedette",
+     "FEATURED_PROJECTS_SUB": "Une sélection de mes meilleures réalisations",
+     "VIEW_ALL_PROJECTS": "Voir tous les projets",
+@@ -301,5 +301,9 @@
+     "LOGIN_REQUIRED": "Connectez-vous pour lancer une discussion.",
+     "NO_POSTS": "Aucune discussion ne correspond à votre recherche.",
+     "REPLIES": "réponses"
++  },
++  "COMMON": {
++    "IMAGE_INVALID_TYPE": "Image non supportée. Utilisez PNG, JPEG ou WebP.",
++    "IMAGE_TOO_LARGE": "Image trop volumineuse (2 Mo maximum)."
+   }
+-}
+\ No newline at end of file
++}
+diff --git a/frontend/angular-app/src/app/core/utils/image-upload.spec.ts b/frontend/angular-app/src/app/core/utils/image-upload.spec.ts
+new file mode 100644
+index 0000000..1a6384d
+--- /dev/null
++++ b/frontend/angular-app/src/app/core/utils/image-upload.spec.ts
+@@ -0,0 +1,21 @@
++import { describe, expect, it } from 'vitest';
++import { MAX_IMAGE_BYTES, validateImageFile } from './image-upload';
++
++describe('validateImageFile', () => {
++  it('accepts png, jpeg and webp under the size limit', () => {
++    for (const type of ['image/png', 'image/jpeg', 'image/webp']) {
++      expect(validateImageFile({ type, size: 1024 })).toBeNull();
++    }
++  });
++
++  it('rejects SVG and non-image types', () => {
++    expect(validateImageFile({ type: 'image/svg+xml', size: 100 })).toBe('type');
++    expect(validateImageFile({ type: 'text/html', size: 100 })).toBe('type');
++    expect(validateImageFile({ type: '', size: 100 })).toBe('type');
++  });
++
++  it('rejects files larger than the limit', () => {
++    expect(validateImageFile({ type: 'image/png', size: MAX_IMAGE_BYTES + 1 })).toBe('size');
++    expect(validateImageFile({ type: 'image/png', size: MAX_IMAGE_BYTES })).toBeNull();
++  });
++});
+diff --git a/frontend/angular-app/src/app/core/utils/image-upload.ts b/frontend/angular-app/src/app/core/utils/image-upload.ts
+new file mode 100644
+index 0000000..572e0d0
+--- /dev/null
++++ b/frontend/angular-app/src/app/core/utils/image-upload.ts
+@@ -0,0 +1,29 @@
++/** Raster formats only: SVG is deliberately excluded (script-capable). */
++export const ALLOWED_IMAGE_TYPES: ReadonlySet<string> = new Set([
++  'image/png',
++  'image/jpeg',
++  'image/webp'
++]);
++
++export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
++
++export type ImageValidationError = 'type' | 'size';
++
++export function validateImageFile(file: Pick<File, 'type' | 'size'>): ImageValidationError | null {
++  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
++    return 'type';
++  }
++  if (file.size > MAX_IMAGE_BYTES) {
++    return 'size';
++  }
++  return null;
++}
++
++export function readImageAsDataUrl(file: Blob): Promise<string> {
++  return new Promise((resolve, reject) => {
++    const reader = new FileReader();
++    reader.onload = () => resolve(reader.result as string);
++    reader.onerror = () => reject(reader.error ?? new Error('Unable to read file'));
++    reader.readAsDataURL(file);
++  });
++}
+diff --git a/frontend/angular-app/src/app/features/admin/blog/blog.html b/frontend/angular-app/src/app/features/admin/blog/blog.html
+index 25d424e..5a73bec 100644
+--- a/frontend/angular-app/src/app/features/admin/blog/blog.html
++++ b/frontend/angular-app/src/app/features/admin/blog/blog.html
+@@ -46,7 +46,8 @@
+       <!-- UPLOAD IMAGE -->
+       <div class="form-group">
+         <label>{{ 'ADMIN_BLOG.FORM_COVER_IMAGE' | translate }}</label>
+-        <input type="file" (change)="onFileSelected($event)" accept="image/*" class="file-input">
++        <input type="file" (change)="onFileSelected($event)" accept="image/png,image/jpeg,image/webp" class="file-input">
++        <p class="field-error" role="alert" *ngIf="imageError">{{ (imageError === 'size' ? 'COMMON.IMAGE_TOO_LARGE' : 'COMMON.IMAGE_INVALID_TYPE') | translate }}</p>
+         
+         <div class="image-preview" *ngIf="imagePreview">
+           <img [src]="imagePreview" [alt]="'ADMIN_BLOG.PREVIEW_ALT' | translate">
+diff --git a/frontend/angular-app/src/app/features/admin/blog/blog.ts b/frontend/angular-app/src/app/features/admin/blog/blog.ts
+index 9160eef..6789265 100644
+--- a/frontend/angular-app/src/app/features/admin/blog/blog.ts
++++ b/frontend/angular-app/src/app/features/admin/blog/blog.ts
+@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
+ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+ import { BlogService } from '../../../data-access/blog.service';
+ import { BlogPost } from '../../../models/blog-post.model';
++import { ImageValidationError, readImageAsDataUrl, validateImageFile } from '../../../core/utils/image-upload';
+ 
+ @Component({
+   selector: 'app-admin-blog',
+@@ -18,6 +19,7 @@ export class AdminBlogComponent implements OnInit {
+   isEditing = false;
+   editingId: number | null = null;
+   showForm = false;
++  imageError: ImageValidationError | null = null;
+   imagePreview: string | null = null;
+ 
+   constructor(
+@@ -52,15 +54,25 @@ export class AdminBlogComponent implements OnInit {
+     if (!this.showForm) this.resetForm();
+   }
+ 
+-  onFileSelected(event: any) {
+-    const file = event.target.files[0];
+-    if (file) {
+-      const reader = new FileReader();
+-      reader.onload = () => {
+-        this.imagePreview = reader.result as string;
+-        this.postForm.patchValue({ coverImage: this.imagePreview });
+-      };
+-      reader.readAsDataURL(file);
++  async onFileSelected(event: Event): Promise<void> {
++    const input = event.target as HTMLInputElement;
++    const file = input.files?.[0];
++    if (!file) return;
++
++    const error = validateImageFile(file);
++    if (error) {
++      this.imageError = error;
++      input.value = '';
++      return;
++    }
++
++    this.imageError = null;
++    try {
++      const dataUrl = await readImageAsDataUrl(file);
++      this.imagePreview = dataUrl;
++      this.postForm.patchValue({ coverImage: dataUrl });
++    } catch {
++      this.imageError = 'type';
+     }
+   }
+ 
+diff --git a/frontend/angular-app/src/app/features/admin/projects/projects.html b/frontend/angular-app/src/app/features/admin/projects/projects.html
+index 0623ca9..037cab9 100644
+--- a/frontend/angular-app/src/app/features/admin/projects/projects.html
++++ b/frontend/angular-app/src/app/features/admin/projects/projects.html
+@@ -46,7 +46,8 @@
+       <!-- UPLOAD D'IMAGE -->
+       <div class="form-group">
+         <label>{{ 'ADMIN_PROJECTS.FORM_COVER_IMAGE' | translate }}</label>
+-        <input type="file" (change)="onFileSelected($event)" accept="image/*" class="file-input">
++        <input type="file" (change)="onFileSelected($event)" accept="image/png,image/jpeg,image/webp" class="file-input">
++        <p class="field-error" role="alert" *ngIf="imageError">{{ (imageError === 'size' ? 'COMMON.IMAGE_TOO_LARGE' : 'COMMON.IMAGE_INVALID_TYPE') | translate }}</p>
+         
+         <div class="image-preview" *ngIf="imagePreview">
+           <img [src]="imagePreview" [alt]="'ADMIN_PROJECTS.PREVIEW_ALT' | translate">
+diff --git a/frontend/angular-app/src/app/features/admin/projects/projects.ts b/frontend/angular-app/src/app/features/admin/projects/projects.ts
+index 9b223cd..44560f0 100644
+--- a/frontend/angular-app/src/app/features/admin/projects/projects.ts
++++ b/frontend/angular-app/src/app/features/admin/projects/projects.ts
+@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
+ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+ import { ProjectService } from '../../../data-access/project.service';
+ import { Project } from '../../../models/project.model';
++import { ImageValidationError, readImageAsDataUrl, validateImageFile } from '../../../core/utils/image-upload';
+ 
+ @Component({
+   selector: 'app-admin-projects',
+@@ -18,6 +19,7 @@ export class AdminProjectsComponent implements OnInit {
+   isEditing = false;
+   editingId: number | null = null;
+   showForm = false;
++  imageError: ImageValidationError | null = null;
+   imagePreview: string | null = null; // Variable pour l'aperçu
+ 
+   constructor(
+@@ -58,15 +60,25 @@ export class AdminProjectsComponent implements OnInit {
+   }
+ 
+   // --- GESTION DE L'IMAGE ---
+-  onFileSelected(event: any) {
+-    const file = event.target.files[0];
+-    if (file) {
+-      const reader = new FileReader();
+-      reader.onload = () => {
+-        this.imagePreview = reader.result as string;
+-        this.projectForm.patchValue({ imageUrl: this.imagePreview });
+-      };
+-      reader.readAsDataURL(file);
++  async onFileSelected(event: Event): Promise<void> {
++    const input = event.target as HTMLInputElement;
++    const file = input.files?.[0];
++    if (!file) return;
++
++    const error = validateImageFile(file);
++    if (error) {
++      this.imageError = error;
++      input.value = '';
++      return;
++    }
++
++    this.imageError = null;
++    try {
++      const dataUrl = await readImageAsDataUrl(file);
++      this.imagePreview = dataUrl;
++      this.projectForm.patchValue({ imageUrl: dataUrl });
++    } catch {
++      this.imageError = 'type';
+     }
+   }
+ 
+diff --git a/frontend/angular-app/src/app/features/contact/contact.html b/frontend/angular-app/src/app/features/contact/contact.html
+index 0079a84..3084b05 100644
+--- a/frontend/angular-app/src/app/features/contact/contact.html
++++ b/frontend/angular-app/src/app/features/contact/contact.html
+@@ -35,10 +35,10 @@
+       </div>
+ 
+       <div class="social-links">
+-        <a *ngIf="profile.github" [href]="profile.github" target="_blank" class="social-btn">
++        <a *ngIf="profile.github" [href]="profile.github" target="_blank" rel="noopener noreferrer" class="social-btn">
+           GitHub
+         </a>
+-        <a *ngIf="profile.linkedin" [href]="profile.linkedin" target="_blank" class="social-btn">
++        <a *ngIf="profile.linkedin" [href]="profile.linkedin" target="_blank" rel="noopener noreferrer" class="social-btn">
+           LinkedIn
+         </a>
+       </div>
+diff --git a/frontend/angular-app/src/app/features/login/login.html b/frontend/angular-app/src/app/features/login/login.html
+index 24d3cbe..4b3739d 100644
+--- a/frontend/angular-app/src/app/features/login/login.html
++++ b/frontend/angular-app/src/app/features/login/login.html
+@@ -56,7 +56,6 @@
+ 
+     <div class="demo-notice" *ngIf="authService.isDemoModeEnabled">
+       <p>{{ 'AUTH.DEMO_NOTICE' | translate }}</p>
+-      <p class="demo-creds"><strong>{{ 'AUTH.DEMO_ADMIN_HINT' | translate }}</strong> admin&#64;portfolio.com / Admin&#64;123</p>
+     </div>
+   </div>
+ </div>
+\ No newline at end of file
+diff --git a/frontend/angular-app/src/app/layout/footer/footer.html b/frontend/angular-app/src/app/layout/footer/footer.html
+index 580b2dc..0a544bd 100644
+--- a/frontend/angular-app/src/app/layout/footer/footer.html
++++ b/frontend/angular-app/src/app/layout/footer/footer.html
+@@ -24,10 +24,10 @@
+     <div class="footer-social">
+       <h4>Connect</h4>
+       <div class="social-icons" *ngIf="profile$ | async as profile">
+-        <a *ngIf="profile.github" [href]="profile.github" target="_blank" aria-label="GitHub">
++        <a *ngIf="profile.github" [href]="profile.github" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+         </a>
+-        <a *ngIf="profile.linkedin" [href]="profile.linkedin" target="_blank" aria-label="LinkedIn">
++        <a *ngIf="profile.linkedin" [href]="profile.linkedin" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></svg>
+         </a>
+         <a *ngIf="profile.email" [href]="'mailto:' + profile.email" aria-label="Email">
+diff --git a/frontend/angular-app/src/index.html b/frontend/angular-app/src/index.html
+index 36436d9..0e693c4 100644
+--- a/frontend/angular-app/src/index.html
++++ b/frontend/angular-app/src/index.html
+@@ -1,10 +1,18 @@
+ <!doctype html>
+-<html lang="en">
++<html lang="fr">
+ <head>
+   <meta charset="utf-8">
+-  <title>EngineeringPortfolio</title>
++  <title>Othmane Chaikhi | Ingénieur d'État en Informatique</title>
+   <base href="/">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="description" content="Portfolio d'Othmane Chaikhi, ingénieur d'État en informatique : projets, compétences et articles.">
++  <meta name="theme-color" content="#0b1020">
++  <meta property="og:type" content="website">
++  <meta property="og:title" content="Othmane Chaikhi | Ingénieur d'État en Informatique">
++  <meta property="og:description" content="Projets, compétences et articles d'Othmane Chaikhi.">
++  <meta property="og:url" content="https://othmanechaikhi.cv/">
++  <meta name="twitter:card" content="summary">
++  <link rel="canonical" href="https://othmanechaikhi.cv/">
+   <link rel="icon" type="image/x-icon" href="favicon.ico">
+ </head>
+ <body>
+diff --git a/frontend/angular-app/src/server.ts b/frontend/angular-app/src/server.ts
+index 7a5a591..7f66d8f 100644
+--- a/frontend/angular-app/src/server.ts
++++ b/frontend/angular-app/src/server.ts
+@@ -12,33 +12,72 @@ const browserDistFolder = join(import.meta.dirname, '../browser');
+ const app = express();
+ const angularApp = new AngularNodeAppEngine();
+ 
++// Do not advertise the framework, and trust the first reverse proxy (nginx / ingress)
++// so that req.protocol and req.ip are correct behind TLS termination.
++app.disable('x-powered-by');
++app.set('trust proxy', 1);
++
+ /**
+- * Example Express Rest API endpoints can be defined here.
+- * Uncomment and define endpoints as necessary.
+- *
+- * Example:
+- * ```ts
+- * app.get('/api/{*splat}', (req, res) => {
+- *   // Handle API request
+- * });
+- * ```
++ * Content-Security-Policy is shipped in Report-Only mode first: Angular SSR/hydration
++ * and the Umami snippet need inline scripts today. Watch the browser console / a report
++ * endpoint for violations, then switch the header name to `Content-Security-Policy`
++ * (ideally after moving to nonce-based scripts and removing 'unsafe-inline').
+  */
++const CSP_REPORT_ONLY = [
++  "default-src 'self'",
++  "script-src 'self' 'unsafe-inline' https://cloud.umami.is",
++  "style-src 'self' 'unsafe-inline'",
++  "img-src 'self' data: https:",
++  "font-src 'self' data:",
++  "connect-src 'self' https://api.othmanechaikhi.cv https://cloud.umami.is https://api-gateway.umami.dev",
++  'frame-src https://www.youtube-nocookie.com',
++  "object-src 'none'",
++  "base-uri 'self'",
++  "form-action 'self'",
++  "frame-ancestors 'none'",
++].join('; ');
++
++app.use((_req, res, next) => {
++  res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
++  res.setHeader('X-Content-Type-Options', 'nosniff');
++  res.setHeader('X-Frame-Options', 'DENY');
++  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
++  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
++  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
++  res.setHeader('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY);
++  next();
++});
+ 
+ /**
+  * Lightweight health check endpoint for Docker and Kubernetes probes.
+  */
+ app.get('/health', (_req, res) => {
++  res.setHeader('Cache-Control', 'no-store');
+   res.status(200).json({ status: 'ok', service: 'engineering-portfolio-frontend' });
+ });
+ 
++// Angular emits content-hashed file names (main-D2CLRZOA.js, chunk-XXXXXXXX.js, styles-XXXXXXXX.css).
++const HASHED_ASSET = /-[A-Z0-9]{8}\.(?:js|css|woff2?)$/;
++
+ /**
+- * Serve static files from /browser
++ * Serve static files from /browser.
++ * - hashed bundles: cached for 1 year, immutable
++ * - JSON data / i18n files are NOT hashed and change on deploy: always revalidate
++ * - everything else (images, favicon): 1 day
+  */
+ app.use(
+   express.static(browserDistFolder, {
+-    maxAge: '1y',
+     index: false,
+     redirect: false,
++    setHeaders: (res, filePath) => {
++      if (HASHED_ASSET.test(filePath)) {
++        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
++      } else if (filePath.endsWith('.json')) {
++        res.setHeader('Cache-Control', 'no-cache');
++      } else {
++        res.setHeader('Cache-Control', 'public, max-age=86400');
++      }
++    },
+   }),
+ );
+ 
+@@ -54,19 +93,39 @@ app.use((req, res, next) => {
+     .catch(next);
+ });
+ 
++/**
++ * Last-resort error handler: never leak stack traces to clients.
++ */
++app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
++  console.error('Unhandled SSR error:', err);
++  if (res.headersSent) {
++    return;
++  }
++  res.status(500).type('text/plain').send('Internal Server Error');
++});
++
+ /**
+  * Start the server if this module is the main entry point, or it is ran via PM2.
+  * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000.
+  */
+ if (isMainModule(import.meta.url) || process.env['pm_id']) {
+   const port = process.env['PORT'] || 4000;
+-  app.listen(port, (error) => {
++  const server = app.listen(port, (error) => {
+     if (error) {
+       throw error;
+     }
+ 
+-    console.log(`Node Express server listening on http://localhost:${port}`);
++    console.log(`Node Express server listening on port ${port}`);
+   });
++
++  // Graceful shutdown for Docker / Kubernetes rolling updates.
++  const shutdown = (signal: string) => {
++    console.log(`${signal} received, closing HTTP server...`);
++    server.close(() => process.exit(0));
++    setTimeout(() => process.exit(1), 10_000).unref();
++  };
++  process.on('SIGTERM', () => shutdown('SIGTERM'));
++  process.on('SIGINT', () => shutdown('SIGINT'));
+ }
+ 
+ /**
+diff --git a/frontend/angular-app/src/styles.scss b/frontend/angular-app/src/styles.scss
+index 055e77c..f819dc7 100644
+--- a/frontend/angular-app/src/styles.scss
++++ b/frontend/angular-app/src/styles.scss
+@@ -34,4 +34,9 @@ html, body {
+   body {
+     padding-bottom: 0; 
+   }
+-}
+\ No newline at end of file
++}
++.field-error {
++  margin: 0.4rem 0 0;
++  color: #ff6b6b;
++  font-size: 0.85rem;
++}

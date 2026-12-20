@@ -27,7 +27,7 @@ export class AdminLayoutComponent {
       this.dataSource = origin;
     });
     if (isPlatformBrowser(this.platformId)) {
-      this.currentLang = localStorage.getItem('lang') || 'en';
+      this.currentLang = this.readSavedLang();
       this.translate.use(this.currentLang);
     }
   }
@@ -48,5 +48,14 @@ export class AdminLayoutComponent {
   getUserInitial(): string {
     const user = this.authService.getCurrentUser();
     return user && user.username ? user.username.charAt(0).toUpperCase() : '?';
+  }
+
+  private readSavedLang(): 'fr' | 'en' {
+    try {
+      const saved = localStorage.getItem('lang');
+      return saved === 'fr' || saved === 'en' ? saved : 'en';
+    } catch {
+      return 'en';
+    }
   }
 }

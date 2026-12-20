@@ -100,7 +100,34 @@ export class DataAccessHelper {
   constructor(
     private http: HttpClient,
     @Inject(PLATFORM_ID) private platformId: Object
-  ) {}
+  ) {
+    this.purgeLegacyLocalStorage();
+  }
+
+  /**
+   * Mock-mode data lives in sessionStorage only (cleared when the tab closes) and is never
+   * persisted at all in production builds.
+   */
+  private get storage(): Storage | null {
+    if (environment.production || !isPlatformBrowser(this.platformId)) {
+      return null;
+    }
+    return sessionStorage;
+  }
+
+  /** Removes data written to localStorage by older versions of the app (privacy clean-up). */
+  private purgeLegacyLocalStorage(): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    try {
+      Object.keys(localStorage)
+        .filter(key => key.startsWith('portfolio_'))
+        .forEach(key => localStorage.removeItem(key));
+    } catch {
+      // Storage may be blocked (private mode / policy): nothing to clean.
+    }
+  }
 
   get useApi(): boolean {
     return environment.useApi;
@@ -124,33 +151,32 @@ export class DataAccessHelper {
   }
 
   readStorage<T>(key: string): T | null {
-    if (!isPlatformBrowser(this.platformId)) {
+    const store = this.storage;
+    if (!store) {
       return null;
     }
-    const raw = localStorage.getItem(key);
+    const raw = store.getItem(key);
     if (!raw) {
       return null;
     }
     try {
       return JSON.parse(raw) as T;
     } catch {
-      localStorage.removeItem(key);
+      store.removeItem(key);
       return null;
     }
   }
 
   writeStorage<T>(key: string, value: T): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
+    try {
+      this.storage?.setItem(key, JSON.stringify(value));
+    } catch {
+      // Quota exceeded or storage blocked: mock data simply stays in memory.
     }
-    localStorage.setItem(key, JSON.stringify(value));
   }
 
   removeStorage(key: string): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-    localStorage.removeItem(key);
+    this.storage?.removeItem(key);
   }
 
   loadWithFallback<T>(

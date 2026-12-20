@@ -115,9 +115,7 @@ export class ContactService {
   }
 
   private commitLocal(messages: ContactMessage[]): void {
-    if (!this.helper.useApi) {
-      this.helper.writeStorage(this.STORAGE_KEY, messages);
-    }
+    // Contact messages contain personal data: keep them in memory only, never in browser storage.
     this.messagesSubject.next(messages);
   }
 }
