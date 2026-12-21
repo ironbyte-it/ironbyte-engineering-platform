@@ -3,6 +3,8 @@ package com.engineeringportfolio.auth.security;
 import com.engineeringportfolio.auth.config.AuthProperties;
 import com.engineeringportfolio.auth.entity.User;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import org.springframework.stereotype.Service;
 
@@ -12,6 +14,8 @@ import java.util.UUID;
 
 @Service
 public class JwtService {
+
+    private static final String REQUIRED_ALGORITHM = "RS256";
 
     private final JwtKeyProvider keyProvider;
     private final AuthProperties properties;
@@ -42,11 +46,26 @@ public class JwtService {
     }
 
     public Claims parseAndValidate(String token) {
-        return Jwts.parser()
+        Jws<Claims> jws = Jwts.parser()
                 .verifyWith(keyProvider.getPublicKey())
+                .requireIssuer(properties.jwt().issuer())
                 .build()
-                .parseSignedClaims(token)
-                .getPayload();
+                .parseSignedClaims(token);
+
+        String alg = jws.getHeader().getAlgorithm();
+        if (!REQUIRED_ALGORITHM.equals(alg)) {
+            throw new JwtException("Unsupported JWT algorithm: " + alg);
+        }
+
+        Claims claims = jws.getPayload();
+        if (claims.getId() == null || claims.getId().isBlank()
+                || claims.getSubject() == null || claims.getSubject().isBlank()
+                || claims.getExpiration() == null
+                || claims.getIssuedAt() == null) {
+            throw new JwtException("Missing required JWT claims (jti, sub, exp, iat)");
+        }
+
+        return claims;
     }
 
     public long getAccessTokenExpirationSeconds() {

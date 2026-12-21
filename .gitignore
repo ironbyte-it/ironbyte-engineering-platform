@@ -1,6 +1,7 @@
-# Secrets & local environment overrides (never commit real secrets!)
+# Secrets & local environment overrides (never commit real files!)
 .env
 .env.local
+.env.infrastructure
 *.pem
 *.key
 

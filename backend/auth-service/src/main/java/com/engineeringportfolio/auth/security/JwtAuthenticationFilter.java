@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 
 @Component
@@ -51,9 +53,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             Claims claims = jwtService.parseAndValidate(token);
             String jti = claims.getId();
-            if (tokenRevocationService.isAccessTokenRevoked(jti)) {
+
+            try {
+                if (tokenRevocationService.isAccessTokenRevoked(jti)) {
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+            } catch (RevocationStoreUnavailableException ex) {
                 SecurityContextHolder.clearContext();
-                filterChain.doFilter(request, response);
+                writeServiceUnavailable(request, response, "REVOCATION_STORE_UNAVAILABLE",
+                        "Authentication revocation store is temporarily unavailable");
                 return;
             }
 
@@ -76,5 +86,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void writeServiceUnavailable(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String code,
+            String message
+    ) throws IOException {
+        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        String body = """
+                {
+                  "timestamp": "%s",
+                  "status": 503,
+                  "error": "Service Unavailable",
+                  "code": "%s",
+                  "message": "%s",
+                  "path": "%s"
+                }
+                """.formatted(Instant.now(), code, message, request.getRequestURI());
+        response.getWriter().write(body);
     }
 }

@@ -27,13 +27,18 @@ ironbyte-engineering-platform/
 │   ├── analytics-service/               # [À FAIRE - Lot 4] Python + FastAPI + PostgreSQL + Kafka (:8004)
 │   └── media-service/                   # [À FAIRE - Lot 3] Python + FastAPI + MinIO / S3 (:8005)
 ├── infrastructure/
-│   ├── docker/                          # Vide (.gitkeep) — à créer manuellement étape par étape
-│   ├── kubernetes/                      # Vide (.gitkeep) — à créer manuellement étape par étape
-│   └── kafka/                           # Conventions de topics et DLT
+│   ├── docker-compose.yml               # [FAIT] Infra locale : PostgreSQL 17 (5433), Redis (6380), Kafka (9092), SILO (9000/9001)
+│   ├── README.md                        # [FAIT] Documentation infra locale
+│   ├── postgres/init/                   # [FAIT] Création des 6 bases + rôles
+│   ├── kafka/                           # Conventions topics et DLT
+│   └── kubernetes/                      # [À FAIRE - Lot 4] Manifests K8s
 ├── docs/
-│   ├── architecture/                    # PROGRESS_REPORT.md & architecture
+│   ├── architecture/                    # ARCHITECTURE.md, ADR, PROGRESS_REPORT.md
+│   ├── security/                        # threat-model.md
 │   ├── api/                             # Contrats REST/GraphQL & swagger-hub.html
 │   └── technical-specification/         # Normes obligatoires
+├── contracts/
+│   └── events/                          # event-catalog.md
 ├── tests/
 │   ├── integration/
 │   └── e2e/
@@ -63,12 +68,14 @@ ironbyte-engineering-platform/
    - Profil `local` (`application-local.yml`) : permet de lancer sans Docker avec H2 (`MODE=PostgreSQL`), Kafka désactivé et un admin dev (`admin@portfolio.com` / `Admin@123`).
    - 10 tests unitaires passants (`JwtServiceTest`, `AuthServiceTest`, `AuthControllerTest`).
 
-3. **Infrastructure (`infrastructure/docker`, `infrastructure/kubernetes`)** :
-   - Volontairement vidée (`.gitkeep` uniquement) pour être recréée manuellement et pédagogiquement.
+3. **Infrastructure locale (`infrastructure/`)** :
+   - Docker Compose (`infrastructure/docker-compose.yml`, projet `ironbyte-local-infrastructure`) : PostgreSQL 17 (`localhost:5433`, 6 bases `auth_db`, `portfolio_db`, `blog_db`, `contact_db`, `analytics_db`, `media_db` + 6 rôles distincts), Redis 7 (`localhost:6380`), Kafka 4.1.1 KRaft (`localhost:9092`), MinIO/SILO (`http://localhost:9000` API / `http://localhost:9001` Console).
+   - Documentation : `infrastructure/README.md` + `.env.example`.
+   - `infrastructure/kubernetes/` reste à créer (Lot 4).
 
 ---
 ### 3. NORMES OBLIGATOIRES (CAHIER TECHNIQUE)
-- **Database-per-Service strict :** chaque service a sa propre base (`auth_db`, `portfolio_db`, `blog_db`, `analytics_db`, `notification_db`). Zéro jointure inter-services. Migrations obligatoires (Flyway / Alembic / Laravel Migrations).
+- **Database-per-Service strict :** chaque service a sa propre base (`auth_db`, `portfolio_db`, `blog_db`, `contact_db`, `analytics_db`, `media_db`). Zéro jointure inter-services. Migrations obligatoires (Flyway / Alembic / Laravel Migrations).
 - **Contrats Frontend :** respecter exactement `frontend/angular-app/src/app/models/*.ts` (`Translatable = string | { fr, en }` stocké en JSONB).
 - **Format d'erreur unifié (RFC 7807) :** `{ timestamp, status, error, code, message, path, details }`.
 - **Sécurité :** JWT RS256 vérifiés via JWKS, Access Token 15 min, Refresh Token en cookie `HttpOnly; SameSite=Strict`, RBAC côté serveur, sanitization HTML/Markdown, zéro secret dans Git, ne jamais exposer d'ID internes ni révéler l'existence d'un email sur `/login` (toujours `401` générique sur login, `404` uniquement sur ressources authentifiées introuvables).
@@ -106,14 +113,19 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-23"
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
-#### Mode PostgreSQL local (quand votre base `auth_db` est créée)
+#### Mode PostgreSQL local (infra Docker active)
 ```powershell
 cd backend\auth-service
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-23"
-$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/auth_db"
-$env:SPRING_DATASOURCE_USERNAME = "postgres"
-$env:SPRING_DATASOURCE_PASSWORD = "<VOTRE_MOT_DE_PASSE>"
-$env:APP_KAFKA_ENABLED = "false"
+$env:SPRING_PROFILES_ACTIVE = "infra"
+$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5433/auth_db"
+$env:SPRING_DATASOURCE_USERNAME = "auth_user"
+$env:SPRING_DATASOURCE_PASSWORD = "<AUTH_DB_PASSWORD>"
+$env:SPRING_DATA_REDIS_HOST = "localhost"
+$env:SPRING_DATA_REDIS_PORT = "6380"
+$env:SPRING_DATA_REDIS_PASSWORD = "<REDIS_PASSWORD>"
+$env:SPRING_KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
+$env:APP_KAFKA_ENABLED = "true"
 .\mvnw.cmd spring-boot:run
 ```
 
