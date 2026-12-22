@@ -1,11 +1,17 @@
 package com.engineeringportfolio.auth.config;
 
 import com.engineeringportfolio.auth.dto.ApiErrorResponse;
+import com.engineeringportfolio.auth.security.AuthRateLimitFilter;
+import com.engineeringportfolio.auth.security.CsrfOriginFilter;
 import com.engineeringportfolio.auth.security.JwtAuthenticationFilter;
+import com.engineeringportfolio.auth.security.RateLimitService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,15 +39,21 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final AuthProperties properties;
     private final ObjectMapper objectMapper;
+    private final Environment environment;
+    private final ObjectProvider<StringRedisTemplate> redisTemplateProvider;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
             AuthProperties properties,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            Environment environment,
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.environment = environment;
+        this.redisTemplateProvider = redisTemplateProvider;
     }
 
     @Bean
@@ -51,6 +63,10 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        RateLimitService rateLimitService = new RateLimitService(redisTemplateProvider, environment);
+        AuthRateLimitFilter rateLimitFilter = new AuthRateLimitFilter(rateLimitService, environment, objectMapper);
+        CsrfOriginFilter csrfOriginFilter = new CsrfOriginFilter(properties, environment, objectMapper);
+
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -86,7 +102,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/admin/**", "/actuator/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(csrfOriginFilter, JwtAuthenticationFilter.class)
+                .addFilterBefore(rateLimitFilter, CsrfOriginFilter.class);
 
         return http.build();
     }

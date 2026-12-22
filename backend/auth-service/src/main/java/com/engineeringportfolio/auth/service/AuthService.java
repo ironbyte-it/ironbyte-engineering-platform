@@ -188,10 +188,11 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         user.setRole(role);
         User saved = userRepository.save(user);
-        log.info("Admin updated role for userId={} to {}", saved.getId(), saved.getRole());
+        refreshTokenRepository.revokeAllForUser(saved.getId());
+        log.info("Admin updated role for userId={} to {} and revoked refresh tokens", saved.getId(), saved.getRole());
         return UserDto.fromEntity(saved);
     }
-
+    
     @Transactional
     public UserDto updateUserStatus(Long userId, boolean enabled) {
         User user = userRepository.findById(userId)

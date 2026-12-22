@@ -87,3 +87,7 @@ app:
     username: ${APP_BOOTSTRAP_ADMIN_USERNAME:Othmane Admin}
     email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
     password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
+  rate-limit:
+    login-per-minute: ${APP_RATE_LIMIT_LOGIN_PER_MINUTE:20}
+    register-per-minute: ${APP_RATE_LIMIT_REGISTER_PER_MINUTE:10}
+    refresh-per-minute: ${APP_RATE_LIMIT_REFRESH_PER_MINUTE:30}

@@ -1,11 +1,14 @@
 package com.engineeringportfolio.auth.security;
 
+import com.engineeringportfolio.auth.entity.User;
+import com.engineeringportfolio.auth.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -26,10 +29,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final TokenRevocationService tokenRevocationService;
+    private final ObjectProvider<UserRepository> userRepositoryProvider;
 
-    public JwtAuthenticationFilter(JwtService jwtService, TokenRevocationService tokenRevocationService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            TokenRevocationService tokenRevocationService,
+            ObjectProvider<UserRepository> userRepositoryProvider
+    ) {
         this.jwtService = jwtService;
         this.tokenRevocationService = tokenRevocationService;
+        this.userRepositoryProvider = userRepositoryProvider;
     }
 
     @Override
@@ -71,6 +80,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String email = claims.get("email", String.class);
             String username = claims.get("username", String.class);
             String role = claims.get("role", String.class);
+
+            UserRepository userRepository = userRepositoryProvider.getIfAvailable();
+            if (userRepository != null) {
+                User currentUser = userRepository.findById(userId).orElse(null);
+                if (currentUser == null || !currentUser.isEnabled()) {
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+                String currentRole = currentUser.getRole().getClientValue();
+                if (role == null || !role.equalsIgnoreCase(currentRole)) {
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+            }
+
             String springAuthority = "admin".equalsIgnoreCase(role) ? "ROLE_ADMIN" : "ROLE_USER";
 
             AuthPrincipal principal = new AuthPrincipal(userId, email, username, role);
