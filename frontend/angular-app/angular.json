@@ -41,7 +41,7 @@
             "server": "src/main.server.ts",
             "outputMode": "server",
             "security": {
-              "allowedHosts": []
+              "allowedHosts": ["localhost:4200/","othmanechaikhi.cv", "www.othmanechaikhi.cv"]
             },
             "ssr": {
               "entry": "src/server.ts"
@@ -93,10 +93,6 @@
         },
         "serve": {
   "builder": "@angular/build:dev-server",
-  "options": {
-    "allowedHosts": true
-
-  },
   "configurations": {
     "production": {
       "buildTarget": "engineering-portfolio:build:production"

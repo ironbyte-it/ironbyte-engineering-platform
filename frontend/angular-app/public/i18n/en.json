@@ -30,7 +30,7 @@
     "CERTIFICATIONS": "Certifications",
     "CURRENT": "Current"
   },
-    "SKILLS": {
+  "SKILLS": {
     "TITLE": "Technical Stack",
     "SUBTITLE": "Technologies I master",
     "SEARCH": "Search for a technology...",
@@ -48,7 +48,7 @@
     "ARCHITECTURE": "Architecture",
     "CHALLENGES": "Challenges & Learnings"
   },
-    "BLOG": {
+  "BLOG": {
     "TITLE": "My Tech Blog",
     "SUBTITLE": "Articles, tutorials and feedback",
     "SEARCH": "Search for an article...",
@@ -60,7 +60,7 @@
     "POST_COMMENT": "Post Comment",
     "LOGIN_TO_COMMENT": "You must be logged in to post a comment."
   },
-    "CONTACT": {
+  "CONTACT": {
     "TITLE": "Contact Me",
     "SUBTITLE": "Let's discuss your next project",
     "SEND_MESSAGE": "Send a Message",
@@ -87,7 +87,7 @@
     "VIEW_SITE": "View Live Site",
     "LOADING": "Loading dashboard data..."
   },
-    "HOME": {
+  "HOME": {
     "FEATURED_PROJECTS": "Featured Projects",
     "FEATURED_PROJECTS_SUB": "A selection of my best work",
     "VIEW_ALL_PROJECTS": "View all projects",
@@ -301,5 +301,9 @@
     "LOGIN_REQUIRED": "Sign in to start a discussion or reply to the community.",
     "NO_POSTS": "No discussions match your search.",
     "REPLIES": "replies"
+  },
+  "COMMON": {
+    "IMAGE_INVALID_TYPE": "Unsupported image. Use PNG, JPEG or WebP.",
+    "IMAGE_TOO_LARGE": "Image too large (2 MB maximum)."
   }
 }

@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ProjectService } from '../../../data-access/project.service';
 import { Project } from '../../../models/project.model';
+import { ImageValidationError, readImageAsDataUrl, validateImageFile } from '../../../core/utils/image-upload';
 
 @Component({
   selector: 'app-admin-projects',
@@ -18,6 +19,7 @@ export class AdminProjectsComponent implements OnInit {
   isEditing = false;
   editingId: number | null = null;
   showForm = false;
+  imageError: ImageValidationError | null = null;
   imagePreview: string | null = null; // Variable pour l'aperçu
 
   constructor(
@@ -58,15 +60,25 @@ export class AdminProjectsComponent implements OnInit {
   }
 
   // --- GESTION DE L'IMAGE ---
-  onFileSelected(event: any) {
-    const file = event.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        this.imagePreview = reader.result as string;
-        this.projectForm.patchValue({ imageUrl: this.imagePreview });
-      };
-      reader.readAsDataURL(file);
+  async onFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const error = validateImageFile(file);
+    if (error) {
+      this.imageError = error;
+      input.value = '';
+      return;
+    }
+
+    this.imageError = null;
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      this.imagePreview = dataUrl;
+      this.projectForm.patchValue({ imageUrl: dataUrl });
+    } catch {
+      this.imageError = 'type';
     }
   }
 

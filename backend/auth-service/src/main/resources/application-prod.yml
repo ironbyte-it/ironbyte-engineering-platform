@@ -28,6 +28,8 @@ springdoc:
     enabled: false
 
 app:
+  redis:
+    allow-local-fallback: false
   jwt:
     issuer: ${APP_JWT_ISSUER:https://api.othmanechaikhi.cv}
     key-id: ${APP_JWT_KEY_ID:}

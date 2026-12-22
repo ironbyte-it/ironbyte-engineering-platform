@@ -12,6 +12,7 @@ public record AuthProperties(
         Cors cors,
         BootstrapAdmin bootstrapAdmin
 ) {
+
     public record Jwt(
             String issuer,
             String keyId,

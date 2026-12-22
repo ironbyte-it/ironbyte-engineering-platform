@@ -11,14 +11,14 @@
 | Lot / Brique | Stack / Périmètre | Statut | Détails |
 | :--- | :--- | :--- | :--- |
 | **Frontend Angular (`frontend/angular-app`)** | Angular 21, SSR, i18n, SCSS | ✅ Opérationnel (mode mock) | Pages publiques + Admin prêtes ; dettes Lot 0 partiellement résolues |
-| **Infra Docker & Scripts 1-Clic** | Docker Compose, Postgres 16, Redis 7, Kafka 3.8.1, MinIO | ✅ Opérationnel (`6/6 healthy`) | Lancement unitaire ou complet via `Run-Portfolio.bat`, PowerShell, Bash et VS Code |
-| **Auth Service (`backend/auth-service`)** | Java 21, Spring Boot 3.5, Flyway, RS256, Redis, Kafka | ✅ Implémenté & Testé | 10 tests unitaires passants + validation end-to-end en conteneur |
+| **Infra locale Docker Compose** | Docker Compose, PostgreSQL 17, Redis 7, Kafka 4.1.1 KRaft, MinIO/SILO | ✅ Opérationnel (`4/4 healthy`) | `ironbyte-local-infrastructure` — voir `infrastructure/README.md` |
+| **Auth Service (`backend/auth-service`)** | Java 21, Spring Boot 3.5, Flyway, RS256, Redis, Kafka | ✅ Implémenté & Testé | 10 tests unitaires passants + validation end-to-end |
 | **Liaison Frontend ↔ Auth réelle** | `authInterceptor`, `auth.service.ts` (in-memory JWT + cookie refresh), RBAC `admin/users` | ✅ Implémenté & Testé | Environnements séparés (`development` / `testing` / `production`), sans secrets ni fallback silencieux en prod ; client GraphQL reste à faire |
 | **API Gateway + BFF GraphQL** | Java, Spring Cloud Gateway, Spring for GraphQL | ⏳ À faire (Lot 1) | Point d'entrée `:8080`, routage `/api/v1/*`, `/graphql`, JWKS, Rate Limiting |
 | **Portfolio Service** | Python, FastAPI, Alembic, `portfolio_db` | ⏳ À faire (Lot 2) | Profile, Skills, Experiences, Certifications, Values, Projects |
 | **Blog & Community Service** | PHP, Laravel 11, `blog_db`, Kafka | ⏳ À faire (Lot 3) | Articles, commentaires, réactions, forum communautaire |
 | **Media Service** | Python, FastAPI, MinIO / S3 | ⏳ À faire (Lot 3) | Upload sécurisé, contrôle MIME, URLs signées |
-| **Contact & Notification Service** | Java, Spring Boot, `notification_db`, Kafka | ⏳ À faire (Lot 4) | Messages de contact, consumer Kafka, SMTP/webhooks, `.dlq` |
+| **Contact & Notification Service** | Java, Spring Boot, `contact_db`, Kafka | ⏳ À faire (Lot 4) | Messages de contact, consumer Kafka, SMTP/webhooks, `.dlq` |
 | **Analytics Service** | Python, FastAPI, `analytics_db`, Kafka | ⏳ À faire (Lot 4) | Métriques dashboard Admin, événements, anonymisation IP/RGPD |
 | **Kubernetes, CI Backend & Production** | K8s manifests, GitHub Actions, Cloudflare WAF | ⏳ À faire (Lot 4) | Seul `infrastructure/kubernetes/frontend` et `frontend-ci.yml` existent actuellement |
 
@@ -35,12 +35,25 @@
   - Préfixes `community` et `graphql` déclarés dans `src/environments/environment.ts` et `environment.development.ts`.
   - Suite de tests unitaires Vitest (`*.spec.ts`) sur la couche `data-access`, `AdminGuard` et `url-security`.
 
-### 2.2 Infrastructure Docker & Gestion Multi-Conteneurs
-- **Conteneurisation Frontend & CI/CD :**
+### 2.2 Infrastructure locale Docker Compose
+
+> **Mise à jour 2026-12-20 (Phase 1 — Infra locale validée)** : l'infrastructure locale tourne désormais sous `ironbyte-local-infrastructure` (voir `infrastructure/README.md`) avec PostgreSQL 17 (`localhost:5433`, 6 bases créées), Redis 7 (`localhost:6380`), Kafka 4.1.1 KRaft (`localhost:9092`) et MinIO/SILO (`http://localhost:9000` API / `http://localhost:9001` Console). Les 4 conteneurs sont `healthy`.
+
+- **Compose stack :** `infrastructure/docker-compose.yml`, projet `ironbyte-local-infrastructure`.
+- **PostgreSQL 17** — `127.0.0.1:5433 -> 5432`, 6 bases isolées (`auth_db`, `portfolio_db`, `blog_db`, `contact_db`, `analytics_db`, `media_db`) + 6 rôles distincts créés par `infrastructure/postgres/init/`.
+- **Redis 7** — `127.0.0.1:6380 -> 6380`, protégé par mot de passe.
+- **Kafka 4.1.1 (KRaft, single broker)** — `127.0.0.1:9092 -> 9092`, développement uniquement, sans authentification.
+- **MinIO / SILO (PGSTY SILO, fork compatible S3)** — API `http://localhost:9000`, Console `http://localhost:9001`, bucket dev `ironbyte-media-local`.
+- **Secrets locaux :** `.env.infrastructure` (ignoré par Git), template `.env.example` à la racine.
+- **Documentation :** `infrastructure/README.md` (requirements, endpoints, database ownership, limitations).
+
+> **Note :** La section ci-dessous décrit l'ancienne orchestration `infrastructure/docker/` (compose.infra.yml, scripts 1-clic, etc.). Elle est conservée pour historique ; la référence active pour l'infra locale est `infrastructure/README.md` + `infrastructure/docker-compose.yml`.
+
+- **Conteneurisation Frontend & CI/CD (historique) :**
   - `frontend/angular-app/Dockerfile` (multi-stage Node 24 Alpine, non-root, probe `/health`).
   - Manifests `infrastructure/kubernetes/frontend/` (`deployment.yaml`, `service.yaml`, `ingress.yaml`, `kustomization.yaml`).
   - Workflow `.github/workflows/frontend-ci.yml` (Vitest, build SSR, `npm audit`, build Docker).
-- **Architecture Docker modulaire (Single Service / All en 1 clic) :**
+- **Architecture Docker modulaire (historique — Single Service / All en 1 clic) :**
   - Orchestrateur racine `docker-compose.yml` utilisant `include:` + profils Docker Compose.
   - Modules dédiés dans `infrastructure/docker/` :
     - `compose.infra.yml` : PostgreSQL 16 (initialisé avec `infrastructure/docker/postgres/init-databases.sql` pour `auth_db`, `portfolio_db`, `blog_db`, `analytics_db`, `notification_db`), Redis 7, Apache Kafka 3.8.1 (listeners `INTERNAL://kafka:29092` + `PLAINTEXT://localhost:9092`), MinIO (`cgr.dev/chainguard/minio:latest`).
@@ -67,7 +80,7 @@
 - **Tests & Build vérifiés :**
   - 10 tests unitaires passants (`JwtServiceTest`, `AuthServiceTest`, `AuthControllerTest`).
   - `backend/auth-service/Dockerfile` multi-stage (Maven Java 21 → JRE 21 Alpine non-root).
-  - Tests HTTP en direct validés (`/health/ready`, `/.well-known/jwks.json`, `/register`, `/login`, `/me`, `/refresh`, `/logout`, rejet `401` après révocation Redis) et stack complète vérifiée (`6/6` conteneurs `healthy`).
+  - Tests HTTP en direct validés (`/health/ready`, `/.well-known/jwks.json`, `/register`, `/login`, `/me`, `/refresh`, `/logout`, rejet `401` après révocation Redis).
 
 ---
 
@@ -127,7 +140,7 @@
   - Pest/PHPUnit + `infrastructure/docker/compose.blog.yml`.
 
 #### `media-service` (`backend/media-service/`)
-- [ ] **Stack :** Python + FastAPI + MinIO / S3 (`portfolio-minio`).
+- [ ] **Stack :** Python + FastAPI + MinIO / S3 (`ironbyte-media-local`).
 - [ ] **Logique métier :**
   - `POST /api/v1/media/upload` (Admin), `GET /api/v1/media/{key}`, `DELETE /api/v1/media/{key}`.
   - Validation stricte MIME/taille des fichiers (images + CV PDF) et génération d'URLs signées.
@@ -138,7 +151,7 @@
 ### 3.4 Lot 4 — Événementiel, Observabilité & Production
 
 #### `contact-notification-service` (`backend/contact-notification-service/`)
-- [ ] **Stack :** Java 21 + Spring Boot + Flyway + PostgreSQL (`notification_db`) + Kafka.
+- [ ] **Stack :** Java 21 + Spring Boot + Flyway + PostgreSQL (`contact_db`) + Kafka.
 - [ ] **Logique métier :**
   - `POST /api/v1/contact/messages` (avec rate limiting / anti-spam), `GET /api/v1/contact/messages` (Admin), `PATCH .../read`, `DELETE ...`.
   - Consommateur Kafka (`auth.user.registered.v1`, `contact.message.submitted.v1`, `blog.post.published.v1`) avec **idempotence**, 3 retries et **Dead Letter Topic (`.dlq`)**, envoi SMTP/webhooks.

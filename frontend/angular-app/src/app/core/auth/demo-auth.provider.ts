@@ -23,25 +23,25 @@ interface StoredDemoProfile {
   role: 'user';
 }
 
-function canUseLocalStorage(): boolean {
-  return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
+function canUseStorage(): boolean {
+  return typeof window !== 'undefined' && typeof sessionStorage !== 'undefined';
 }
 
 function readJson<T>(key: string): T | null {
-  if (!canUseLocalStorage()) return null;
-  const raw = localStorage.getItem(key);
+  if (!canUseStorage()) return null;
+  const raw = sessionStorage.getItem(key);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as T;
   } catch {
-    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
     return null;
   }
 }
 
 function writeJson<T>(key: string, value: T): void {
-  if (!canUseLocalStorage()) return;
-  localStorage.setItem(key, JSON.stringify(value));
+  if (!canUseStorage()) return;
+  sessionStorage.setItem(key, JSON.stringify(value));
 }
 
 function hashDemoSecret(email: string, password: string): string {
@@ -150,8 +150,8 @@ export function createDemoAuthProvider(seedAccounts: DemoSeedAccount[]): Provide
     },
 
     clearSession(): void {
-      if (canUseLocalStorage()) {
-        localStorage.removeItem(DEMO_SESSION_KEY);
+      if (canUseStorage()) {
+        sessionStorage.removeItem(DEMO_SESSION_KEY);
       }
     }
   };

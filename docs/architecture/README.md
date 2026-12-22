@@ -1,14 +1,8 @@
-# Architecture Overview
+# Architecture Documentation
 
-Voir également [PROGRESS_REPORT.md](./PROGRESS_REPORT.md) pour le suivi détaillé d'implémentation.
-
-```mermaid
-flowchart LR
-    FE["Frontend Angular SSR (frontend/angular-app)"] -->|"REST + GraphQL"| GW["API Gateway + BFF GraphQL (backend/api-gateway)"]
-    GW --> AUTH["auth-service (Java / Spring Boot)"]
-    GW --> PORT["portfolio-service (Python / FastAPI)"]
-    GW --> BLOG["blog-community-service (PHP / Laravel)"]
-    GW --> ANALYTICS["analytics-service (Python / FastAPI)"]
-    GW --> NOTIF["contact-notification-service (Java / Spring Boot)"]
-    GW --> MEDIA["media-service (Python / FastAPI)"]
-```
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — Vue d'ensemble, services, règles, communication
+- [PROGRESS_REPORT.md](./PROGRESS_REPORT.md) — Avancement détaillé et roadmap
+- [ADR index](./adr/) — Décisions d'architecture
+- [Threat Model](../security/threat-model.md)
+- [Event Catalog](../../contracts/events/event-catalog.md)
+- [Infrastructure locale](../../infrastructure/README.md)

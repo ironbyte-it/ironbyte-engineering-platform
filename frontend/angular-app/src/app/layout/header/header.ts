@@ -26,7 +26,7 @@ export class Header implements OnInit {
 
   ngOnInit() {
     if (isPlatformBrowser(this.platformId)) {
-      const savedLang = localStorage.getItem('lang') || 'en';
+      const savedLang = this.readSavedLang();
       this.currentLang = savedLang;
       this.translate.use(savedLang);
     }
@@ -70,6 +70,15 @@ export class Header implements OnInit {
     const target = event.target as HTMLElement;
     if (!target.closest('.user-profile')) {
       this.isMenuOpen = false;
+    }
+  }
+
+  private readSavedLang(): 'fr' | 'en' {
+    try {
+      const saved = localStorage.getItem('lang');
+      return saved === 'fr' || saved === 'en' ? saved : 'en';
+    } catch {
+      return 'en';
     }
   }
 }
