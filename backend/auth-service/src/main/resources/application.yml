@@ -8,7 +8,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/auth_db}
     username: ${SPRING_DATASOURCE_USERNAME:auth_user}
-    password: ${SPRING_DATASOURCE_PASSWORD:portfolio_dev_change_me}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -58,10 +58,18 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+    try-it-out-enabled: false
+    persist-authorization: false
 
 app:
   redis:
     allow-local-fallback: ${APP_REDIS_ALLOW_LOCAL_FALLBACK:false}
+  rate-limit:
+    login-per-minute: ${APP_RATE_LIMIT_LOGIN_PER_MINUTE:20}
+    register-per-minute: ${APP_RATE_LIMIT_REGISTER_PER_MINUTE:10}
+    refresh-per-minute: ${APP_RATE_LIMIT_REFRESH_PER_MINUTE:30}
+    trust-forwarded-headers: ${APP_RATE_LIMIT_TRUST_FORWARDED_HEADERS:false}
+    trusted-proxies: ${APP_RATE_LIMIT_TRUSTED_PROXIES:127.0.0.1,::1}
   jwt:
     issuer: ${APP_JWT_ISSUER:https://api.othmanechaikhi.cv}
     key-id: ${APP_JWT_KEY_ID:auth-rsa-2026-01}
@@ -87,7 +95,3 @@ app:
     username: ${APP_BOOTSTRAP_ADMIN_USERNAME:Othmane Admin}
     email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
     password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
-  rate-limit:
-    login-per-minute: ${APP_RATE_LIMIT_LOGIN_PER_MINUTE:20}
-    register-per-minute: ${APP_RATE_LIMIT_REGISTER_PER_MINUTE:10}
-    refresh-per-minute: ${APP_RATE_LIMIT_REFRESH_PER_MINUTE:30}

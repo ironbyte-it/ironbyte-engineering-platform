@@ -36,13 +36,18 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Map;
 
 @RestController
 @Tag(name = "Authentication", description = "Endpoints d'inscription, connexion JWT RS256, rotation refresh token, profil et JWKS")
 public class AuthController {
+
+    public static final String CSRF_COOKIE_NAME = "csrf_token";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final AuthService authService;
     private final JwtKeyProvider jwtKeyProvider;
@@ -61,7 +66,7 @@ public class AuthController {
         this.objectMapper = objectMapper;
     }
 
-    @Operation(summary = "Créer un compte utilisateur", description = "Enregistre un utilisateur avec le rôle USER, émet un JWT RS256 et pose un cookie HttpOnly refresh_token.")
+    @Operation(summary = "Créer un compte utilisateur", description = "Enregistre un utilisateur avec le rôle USER, émet un JWT RS256 et pose un cookie HttpOnly refresh_token + cookie CSRF.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Compte créé"),
             @ApiResponse(responseCode = "409", description = "Email déjà utilisé", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
@@ -70,14 +75,15 @@ public class AuthController {
     @PostMapping("/api/v1/auth/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         AuthSessionResult result = authService.register(request);
-        ResponseCookie refreshCookie = buildRefreshCookie(result.rawRefreshToken(),
-                Duration.ofSeconds(properties.jwt().refreshTokenExpirationSeconds()));
+        Duration maxAge = Duration.ofSeconds(properties.jwt().refreshTokenExpirationSeconds());
+        ResponseCookie refreshCookie = buildRefreshCookie(result.rawRefreshToken(), maxAge);
+        ResponseCookie csrfCookie = buildCsrfCookie(generateCsrfToken(), maxAge);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString(), csrfCookie.toString())
                 .body(result.response());
     }
 
-    @Operation(summary = "Authentifier un utilisateur", description = "Vérifie les identifiants (BCrypt), retourne un accessToken JWT RS256 et pose le cookie HttpOnly refresh_token.")
+    @Operation(summary = "Authentifier un utilisateur", description = "Vérifie les identifiants (BCrypt), retourne un accessToken JWT RS256 et pose les cookies refresh_token + CSRF.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Authentification réussie"),
             @ApiResponse(responseCode = "401", description = "Identifiants invalides", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
@@ -85,10 +91,11 @@ public class AuthController {
     @PostMapping("/api/v1/auth/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthSessionResult result = authService.login(request);
-        ResponseCookie refreshCookie = buildRefreshCookie(result.rawRefreshToken(),
-                Duration.ofSeconds(properties.jwt().refreshTokenExpirationSeconds()));
+        Duration maxAge = Duration.ofSeconds(properties.jwt().refreshTokenExpirationSeconds());
+        ResponseCookie refreshCookie = buildRefreshCookie(result.rawRefreshToken(), maxAge);
+        ResponseCookie csrfCookie = buildCsrfCookie(generateCsrfToken(), maxAge);
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString(), csrfCookie.toString())
                 .body(result.response());
     }
 
@@ -101,10 +108,11 @@ public class AuthController {
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest request) {
         String rawToken = resolveRefreshToken(request);
         AuthSessionResult result = authService.refresh(rawToken);
-        ResponseCookie refreshCookie = buildRefreshCookie(result.rawRefreshToken(),
-                Duration.ofSeconds(properties.jwt().refreshTokenExpirationSeconds()));
+        Duration maxAge = Duration.ofSeconds(properties.jwt().refreshTokenExpirationSeconds());
+        ResponseCookie refreshCookie = buildRefreshCookie(result.rawRefreshToken(), maxAge);
+        ResponseCookie csrfCookie = buildCsrfCookie(generateCsrfToken(), maxAge);
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString(), csrfCookie.toString())
                 .body(result.response());
     }
 
@@ -122,9 +130,10 @@ public class AuthController {
         }
         authService.logout(rawRefreshToken, bearerToken);
 
-        ResponseCookie clearCookie = buildRefreshCookie("", Duration.ZERO);
+        ResponseCookie clearRefresh = buildRefreshCookie("", Duration.ZERO);
+        ResponseCookie clearCsrf = buildCsrfCookie("", Duration.ZERO);
         return ResponseEntity.noContent()
-                .header(HttpHeaders.SET_COOKIE, clearCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, clearRefresh.toString(), clearCsrf.toString())
                 .build();
     }
 
@@ -180,5 +189,22 @@ public class AuthController {
                 .path(cookie.path())
                 .maxAge(maxAge)
                 .build();
+    }
+
+    private ResponseCookie buildCsrfCookie(String value, Duration maxAge) {
+        AuthProperties.Cookie cookie = properties.cookie();
+        return ResponseCookie.from(CSRF_COOKIE_NAME, value)
+                .httpOnly(false)
+                .secure(cookie.secure())
+                .sameSite(cookie.sameSite())
+                .path(cookie.path())
+                .maxAge(maxAge)
+                .build();
+    }
+
+    private String generateCsrfToken() {
+        byte[] bytes = new byte[32];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }

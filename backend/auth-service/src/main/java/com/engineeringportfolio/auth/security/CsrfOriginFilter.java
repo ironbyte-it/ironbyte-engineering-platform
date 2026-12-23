@@ -5,6 +5,7 @@ import com.engineeringportfolio.auth.dto.ApiErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.env.Environment;
@@ -15,10 +16,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 public class CsrfOriginFilter extends OncePerRequestFilter {
+
+    private static final String CSRF_COOKIE_NAME = "csrf_token";
+    private static final String CSRF_HEADER_NAME = "X-CSRF-Token";
 
     private final AuthProperties properties;
     private final Environment environment;
@@ -74,7 +81,49 @@ public class CsrfOriginFilter extends OncePerRequestFilter {
             }
         }
 
+        // Double-submit CSRF token obligatoire pour les requêtes authentifiées par cookie
+        boolean hasRefreshCookie = hasCookie(request, properties.cookie() != null ? properties.cookie().name() : "refresh_token");
+        boolean hasCsrfCookie = hasCookie(request, CSRF_COOKIE_NAME);
+        boolean hasCsrfHeader = request.getHeader(CSRF_HEADER_NAME) != null && !request.getHeader(CSRF_HEADER_NAME).isBlank();
+        boolean isTestProfile = environment.acceptsProfiles(Profiles.of("test"));
+
+        if (hasRefreshCookie || hasCsrfCookie || hasCsrfHeader || !isTestProfile) {
+            if (hasRefreshCookie) {
+                String cookieToken = getCookieValue(request, CSRF_COOKIE_NAME);
+                String headerToken = request.getHeader(CSRF_HEADER_NAME);
+                if (cookieToken == null || cookieToken.isBlank() || headerToken == null || headerToken.isBlank()
+                        || !constantTimeEquals(cookieToken, headerToken)) {
+                    writeForbidden(response, request, "CSRF_TOKEN_INVALID",
+                            "Missing or invalid CSRF token for cookie-authenticated endpoint");
+                    return;
+                }
+            }
+        }
+
         filterChain.doFilter(request, response);
+    }
+
+    private boolean hasCookie(HttpServletRequest request, String name) {
+        return getCookieValue(request, name) != null;
+    }
+
+    private String getCookieValue(HttpServletRequest request, String name) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        return Arrays.stream(cookies)
+                .filter(c -> name.equals(c.getName()))
+                .map(Cookie::getValue)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean constantTimeEquals(String a, String b) {
+        return MessageDigest.isEqual(
+                a.getBytes(StandardCharsets.UTF_8),
+                b.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     private boolean isAllowedOrigin(String candidate, List<String> allowedOrigins) {

@@ -100,31 +100,41 @@ class AuthSecurityIntegrationTest {
                 .andReturn();
 
         Cookie initialCookie = loginResult.getResponse().getCookie("refresh_token");
+        Cookie initialCsrf = loginResult.getResponse().getCookie("csrf_token");
         assertThat(initialCookie).isNotNull();
+        assertThat(initialCsrf).isNotNull();
 
         MvcResult refreshResult = mockMvc.perform(post("/api/v1/auth/refresh")
-                        .cookie(initialCookie))
+                        .cookie(initialCookie, initialCsrf)
+                        .header("X-CSRF-Token", initialCsrf.getValue()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andReturn();
 
         Cookie rotatedCookie = refreshResult.getResponse().getCookie("refresh_token");
+        Cookie rotatedCsrf = refreshResult.getResponse().getCookie("csrf_token");
         assertThat(rotatedCookie).isNotNull();
+        assertThat(rotatedCsrf).isNotNull();
         assertThat(rotatedCookie.getValue()).isNotEqualTo(initialCookie.getValue());
+
         String rotatedAccess = objectMapper.readTree(refreshResult.getResponse().getContentAsString())
                 .get("accessToken").asText();
 
         // Reusing old refresh token must fail and revoke the token family
         mockMvc.perform(post("/api/v1/auth/refresh")
-                        .cookie(initialCookie))
+                        .cookie(initialCookie, initialCsrf)
+                        .header("X-CSRF-Token", initialCsrf.getValue()))
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                        .cookie(rotatedCookie))
+                        .cookie(rotatedCookie, rotatedCsrf)
+                        .header("X-CSRF-Token", rotatedCsrf.getValue()))
                 .andExpect(status().isUnauthorized());
 
         // Logout revokes access token in TokenRevocationService
         mockMvc.perform(post("/api/v1/auth/logout")
+                        .cookie(rotatedCookie, rotatedCsrf)
+                        .header("X-CSRF-Token", rotatedCsrf.getValue())
                         .header("Authorization", "Bearer " + rotatedAccess))
                 .andExpect(status().isNoContent());
 
