@@ -64,7 +64,7 @@ public class AuthService {
         this.tokenRevocationService = tokenRevocationService;
         this.eventPublisher = eventPublisher;
         this.properties = properties;
-        this.dummyPasswordHash = passwordEncoder.encode("timing-mitigation-dummy-secret");
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
