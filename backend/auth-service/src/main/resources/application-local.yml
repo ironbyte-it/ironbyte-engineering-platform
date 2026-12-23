@@ -1,7 +1,6 @@
-# Local standalone profile (no Docker / external DB / Redis / Kafka required)
 spring:
   datasource:
-    url: jdbc:h2:mem:auth_db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:auth_local_db;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     driver-class-name: org.h2.Driver
     username: sa
     password: ""
@@ -10,36 +9,41 @@ spring:
       ddl-auto: validate
   h2:
     console:
-      enabled: true
+      enabled: ${APP_H2_CONSOLE_ENABLED:false}
       path: /h2-console
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
-      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
 
 springdoc:
+  api-docs:
+    enabled: ${APP_SWAGGER_ENABLED:true}
   swagger-ui:
-    path: /swagger-ui.html
-    try-it-out-enabled: true
-    persist-authorization: true
-    display-request-duration: true
+    enabled: ${APP_SWAGGER_ENABLED:true}
+    try-it-out-enabled: ${APP_SWAGGER_TRY_IT_OUT:false}
+    persist-authorization: false
 
 app:
-  kafka:
-    enabled: false
+  redis:
+    allow-local-fallback: true
+  jwt:
+    auto-generate-dev-keys: true
   cookie:
     secure: false
     same-site: Lax
-  cors:
-    allowed-origins:
-      - http://localhost:4200
-      - http://localhost:4000
-      - http://localhost:8080
-      - http://localhost:8081
+  kafka:
+    enabled: ${APP_KAFKA_ENABLED:false}
   bootstrap-admin:
-    enabled: ${APP_BOOTSTRAP_ADMIN_ENABLED:true}
+    enabled: ${APP_BOOTSTRAP_ADMIN_ENABLED:false}
     username: ${APP_BOOTSTRAP_ADMIN_USERNAME:Othmane Admin}
-    email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@portfolio.com}
-    password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:Admin@123}
+    email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@portfolio.local}
+    password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}

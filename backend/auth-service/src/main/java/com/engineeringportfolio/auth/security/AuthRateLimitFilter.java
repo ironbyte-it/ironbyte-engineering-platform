@@ -16,15 +16,12 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.regex.Pattern;
 
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
-    private static final Pattern IP_PATTERN = Pattern.compile("^[0-9a-fA-F:.]{2,45}$");
-
     private final RateLimitService rateLimitService;
-    private final Environment environment;
     private final ObjectMapper objectMapper;
+    private final ClientIpResolver clientIpResolver;
     private final int loginLimitPerMinute;
     private final int registerLimitPerMinute;
     private final int refreshLimitPerMinute;
@@ -35,8 +32,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             ObjectMapper objectMapper
     ) {
         this.rateLimitService = rateLimitService;
-        this.environment = environment;
         this.objectMapper = objectMapper;
+        this.clientIpResolver = new ClientIpResolver(environment);
         this.loginLimitPerMinute = Integer.parseInt(
                 environment.getProperty("app.rate-limit.login-per-minute", "20")
         );
@@ -77,7 +74,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        String ip = resolveClientIp(request);
+        String ip = clientIpResolver.resolve(request);
         String key = "auth:rl:" + bucket + ":" + ip;
 
         try {
@@ -95,18 +92,6 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            String first = forwarded.split(",")[0].trim();
-            if (IP_PATTERN.matcher(first).matches()) {
-                return first;
-            }
-        }
-        String remote = request.getRemoteAddr();
-        return remote != null ? remote : "unknown";
     }
 
     private void writeError(
