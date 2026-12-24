@@ -10,10 +10,12 @@ import com.engineeringportfolio.auth.event.AuthEventPublisher;
 import com.engineeringportfolio.auth.exception.EmailAlreadyExistsException;
 import com.engineeringportfolio.auth.exception.InvalidCredentialsException;
 import com.engineeringportfolio.auth.exception.InvalidTokenException;
+import com.engineeringportfolio.auth.exception.TooManyRequestsException;
 import com.engineeringportfolio.auth.repository.RefreshTokenRepository;
 import com.engineeringportfolio.auth.repository.UserRepository;
 import com.engineeringportfolio.auth.security.JwtKeyProvider;
 import com.engineeringportfolio.auth.security.JwtService;
+import com.engineeringportfolio.auth.security.RateLimitService;
 import com.engineeringportfolio.auth.security.TokenRevocationService;
 import com.engineeringportfolio.auth.util.TokenHashUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,9 +23,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +36,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +54,12 @@ class AuthServiceTest {
     private TokenRevocationService tokenRevocationService;
     @Mock
     private AuthEventPublisher eventPublisher;
+    @Mock
+    private RateLimitService rateLimitService;
+    @Mock
+    private ObjectProvider<RateLimitService> rateLimitServiceProvider;
+    @Mock
+    private Environment environment;
 
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
@@ -61,6 +76,12 @@ class AuthServiceTest {
         );
         passwordEncoder = new BCryptPasswordEncoder(4);
         jwtService = new JwtService(new JwtKeyProvider(props), props);
+
+        lenient().when(rateLimitServiceProvider.getIfAvailable()).thenReturn(rateLimitService);
+        lenient().when(rateLimitService.tryConsume(anyString(), anyInt(), any(Duration.class))).thenReturn(true);
+        lenient().when(environment.getProperty(eq("app.rate-limit.login-account-per-15-minutes"), eq("10")))
+                .thenReturn("10");
+
         authService = new AuthService(
                 userRepository,
                 refreshTokenRepository,
@@ -68,7 +89,9 @@ class AuthServiceTest {
                 jwtService,
                 tokenRevocationService,
                 eventPublisher,
-                props
+                props,
+                rateLimitServiceProvider,
+                environment
         );
     }
 
@@ -118,6 +141,14 @@ class AuthServiceTest {
     }
 
     @Test
+    void loginThrowsTooManyRequestsWhenAccountRateLimitExceeded() {
+        when(rateLimitService.tryConsume(anyString(), anyInt(), any(Duration.class))).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("limited@example.com", "AnyPass123!")))
+                .isInstanceOf(TooManyRequestsException.class);
+    }
+
+    @Test
     void refreshDetectsTokenReuseAndRevokesFamily() {
         User user = new User();
         user.setId(5L);
@@ -133,7 +164,8 @@ class AuthServiceTest {
         reused.setRevoked(true);
         reused.setExpiresAt(Instant.now().plusSeconds(3600));
 
-        when(refreshTokenRepository.findByTokenHash(TokenHashUtils.sha256Hex(raw))).thenReturn(Optional.of(reused));
+        when(refreshTokenRepository.findByTokenHash(TokenHashUtils.sha256Hex(raw)))
+                .thenReturn(Optional.of(reused));
 
         assertThatThrownBy(() -> authService.refresh(raw))
                 .isInstanceOf(InvalidTokenException.class);

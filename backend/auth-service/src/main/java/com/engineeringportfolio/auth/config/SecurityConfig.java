@@ -39,21 +39,15 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final AuthProperties properties;
     private final ObjectMapper objectMapper;
-    private final Environment environment;
-    private final ObjectProvider<StringRedisTemplate> redisTemplateProvider;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
             AuthProperties properties,
-            ObjectMapper objectMapper,
-            Environment environment,
-            ObjectProvider<StringRedisTemplate> redisTemplateProvider
+            ObjectMapper objectMapper
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.properties = properties;
         this.objectMapper = objectMapper;
-        this.environment = environment;
-        this.redisTemplateProvider = redisTemplateProvider;
     }
 
     @Bean
@@ -62,11 +56,37 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        RateLimitService rateLimitService = new RateLimitService(redisTemplateProvider, environment);
-        AuthRateLimitFilter rateLimitFilter = new AuthRateLimitFilter(rateLimitService, environment, objectMapper);
-        CsrfOriginFilter csrfOriginFilter = new CsrfOriginFilter(properties, environment, objectMapper);
+    public RateLimitService rateLimitService(
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider,
+            Environment environment
+    ) {
+        return new RateLimitService(redisTemplateProvider, environment);
+    }
 
+    @Bean
+    public AuthRateLimitFilter authRateLimitFilter(
+            RateLimitService rateLimitService,
+            Environment environment,
+            ObjectMapper objectMapper
+    ) {
+        return new AuthRateLimitFilter(rateLimitService, environment, objectMapper);
+    }
+
+    @Bean
+    public CsrfOriginFilter csrfOriginFilter(
+            AuthProperties properties,
+            Environment environment,
+            ObjectMapper objectMapper
+    ) {
+        return new CsrfOriginFilter(properties, environment, objectMapper);
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            AuthRateLimitFilter rateLimitFilter,
+            CsrfOriginFilter csrfOriginFilter
+    ) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -117,7 +137,12 @@ public class SecurityConfig {
                 : List.of("http://localhost:4200", "http://localhost:4000");
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-ID"));
+        config.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                "X-Correlation-ID",
+                "X-CSRF-Token"
+        ));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 

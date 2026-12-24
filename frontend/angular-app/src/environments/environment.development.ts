@@ -26,8 +26,9 @@ export const environment: AppEnvironment = {
       {
         id: 1,
         username: 'Othmane Admin',
-        email: 'admin@portfolio.com',
-        password: 'Admin@123',
+        email: 'admin@portfolio.local',
+        // Local disposable demo credential only. Never reuse outside a disposable local dev session.
+        password: 'local-demo-only-change-me',
         role: 'admin'
       }
     ])
