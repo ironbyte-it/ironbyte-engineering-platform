@@ -45,7 +45,6 @@ function writeJson<T>(key: string, value: T): void {
 }
 
 function hashDemoSecret(email: string, password: string): string {
-  // Deterministic non-plaintext in-memory verifier for local demo sessions only.
   const input = `${email.trim().toLowerCase()}::${password}`;
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -59,12 +58,7 @@ function hashDemoSecret(email: string, password: string): string {
   return `${(h2 >>> 0).toString(16)}:${(h1 >>> 0).toString(16)}`;
 }
 
-/**
- * Creates a development/testing-only mock authentication strategy.
- * Passwords are NEVER persisted to localStorage or sessionStorage.
- */
 export function createDemoAuthProvider(seedAccounts: DemoSeedAccount[]): Provider {
-  // In-memory verifiers for newly registered demo accounts during the current tab session.
   const sessionVerifiers = new Map<string, string>();
 
   const strategy: DemoAuthStrategy = {
@@ -131,7 +125,6 @@ export function createDemoAuthProvider(seedAccounts: DemoSeedAccount[]): Provide
         role: 'user'
       };
 
-      // Persist only non-sensitive profile metadata; keep password verifier only in memory.
       writeJson(DEMO_PROFILES_KEY, [...profiles, newProfile]);
       sessionVerifiers.set(normalizedEmail, hashDemoSecret(normalizedEmail, password));
 

@@ -13,15 +13,20 @@ import com.engineeringportfolio.auth.exception.EmailAlreadyExistsException;
 import com.engineeringportfolio.auth.exception.InvalidCredentialsException;
 import com.engineeringportfolio.auth.exception.InvalidTokenException;
 import com.engineeringportfolio.auth.exception.ResourceNotFoundException;
+import com.engineeringportfolio.auth.exception.TooManyRequestsException;
 import com.engineeringportfolio.auth.repository.RefreshTokenRepository;
 import com.engineeringportfolio.auth.repository.UserRepository;
 import com.engineeringportfolio.auth.security.JwtService;
+import com.engineeringportfolio.auth.security.RateLimitService;
+import com.engineeringportfolio.auth.security.RateLimitStoreUnavailableException;
 import com.engineeringportfolio.auth.security.TokenRevocationService;
 import com.engineeringportfolio.auth.util.TokenHashUtils;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.env.Environment;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -46,6 +51,8 @@ public class AuthService {
     private final TokenRevocationService tokenRevocationService;
     private final AuthEventPublisher eventPublisher;
     private final AuthProperties properties;
+    private final ObjectProvider<RateLimitService> rateLimitServiceProvider;
+    private final Environment environment;
     private final String dummyPasswordHash;
 
     public AuthService(
@@ -55,7 +62,9 @@ public class AuthService {
             JwtService jwtService,
             TokenRevocationService tokenRevocationService,
             AuthEventPublisher eventPublisher,
-            AuthProperties properties
+            AuthProperties properties,
+            ObjectProvider<RateLimitService> rateLimitServiceProvider,
+            Environment environment
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -64,7 +73,9 @@ public class AuthService {
         this.tokenRevocationService = tokenRevocationService;
         this.eventPublisher = eventPublisher;
         this.properties = properties;
-        this.dummyPasswordHash = passwordEncoder.encode("timing-mitigation-dummy-secret");
+        this.rateLimitServiceProvider = rateLimitServiceProvider;
+        this.environment = environment;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -93,10 +104,11 @@ public class AuthService {
     @Transactional
     public AuthSessionResult login(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
+        enforceAccountLoginRateLimit(normalizedEmail);
+
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
 
         if (user == null) {
-            // Execute constant-cost BCrypt verification to mitigate user-enumeration timing side channels.
             passwordEncoder.matches(request.password(), dummyPasswordHash);
             throw new InvalidCredentialsException();
         }
@@ -107,6 +119,36 @@ public class AuthService {
 
         log.info("User authenticated id={} role={}", user.getId(), user.getRole().getClientValue());
         return issueSession(user, UUID.randomUUID().toString());
+    }
+
+    private void enforceAccountLoginRateLimit(String normalizedEmail) {
+        RateLimitService rateLimitService = rateLimitServiceProvider.getIfAvailable();
+        if (rateLimitService == null) {
+            return;
+        }
+        String rawLimit = environment.getProperty("app.rate-limit.login-account-per-15-minutes", "10");
+        int accountLimit;
+        try {
+            accountLimit = Integer.parseInt(rawLimit);
+        } catch (Exception ex) {
+            accountLimit = 10;
+        }
+        if (accountLimit <= 0) {
+            return;
+        }
+
+        String accountHash = TokenHashUtils.sha256Hex(normalizedEmail);
+        String accountKey = "auth:rl:login:account:" + accountHash;
+        try {
+            boolean allowed = rateLimitService.tryConsume(accountKey, accountLimit, Duration.ofMinutes(15));
+            if (!allowed) {
+                log.warn("Account login rate limit exceeded for accountHash={}", accountHash);
+                throw new TooManyRequestsException("Too many login attempts for this account. Try again later.");
+            }
+        } catch (RateLimitStoreUnavailableException ex) {
+            log.error("Rate limit store unavailable during account login check", ex);
+            throw ex;
+        }
     }
 
     @Transactional(noRollbackFor = InvalidTokenException.class)
@@ -120,9 +162,9 @@ public class AuthService {
                 .orElseThrow(() -> new InvalidTokenException("Refresh token is invalid"));
 
         if (existing.isRevoked()) {
-            // Reuse detected: revoke the entire token family as a security precaution.
             refreshTokenRepository.revokeFamily(existing.getFamilyId());
-            log.warn("Refresh token reuse detected for userId={} familyId={}", existing.getUser().getId(), existing.getFamilyId());
+            log.warn("Refresh token reuse detected for userId={} familyId={}",
+                    existing.getUser().getId(), existing.getFamilyId());
             throw new InvalidTokenException("Refresh token has been revoked");
         }
 
@@ -163,7 +205,7 @@ public class AuthService {
                 Duration remaining = Duration.between(Instant.now(), exp);
                 tokenRevocationService.revokeAccessToken(jti, remaining);
             } catch (JwtException | IllegalArgumentException ignored) {
-                // Token already invalid or expired; nothing to blacklist.
+                // Token already invalid or expired.
             }
         }
     }
@@ -189,10 +231,11 @@ public class AuthService {
         user.setRole(role);
         User saved = userRepository.save(user);
         refreshTokenRepository.revokeAllForUser(saved.getId());
-        log.info("Admin updated role for userId={} to {} and revoked refresh tokens", saved.getId(), saved.getRole());
+        log.info("Admin updated role for userId={} to {} and revoked refresh tokens",
+                saved.getId(), saved.getRole());
         return UserDto.fromEntity(saved);
     }
-    
+
     @Transactional
     public UserDto updateUserStatus(Long userId, boolean enabled) {
         User user = userRepository.findById(userId)
