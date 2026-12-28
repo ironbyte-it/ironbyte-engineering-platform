@@ -85,6 +85,27 @@ class ProductionSecurityValidatorTest {
     }
 
     @Test
+    void rejectsInvalidJwtIssuerInProduction() {
+        for (String issuer : new String[] { null, "  ", "http://api.example", "https://localhost",
+                "https://127.0.0.1", "https://user:pass@api.example", "https://api.example?x=1" }) {
+            AuthProperties properties = new AuthProperties(
+                    new AuthProperties.Jwt(issuer, "prod-kid-1", 900, 604800,
+                            privatePem, publicPem, null, null, false),
+                    new AuthProperties.Cookie("refresh_token", true, "Strict", "/api/v1/auth"),
+                    new AuthProperties.Kafka(true, "auth.user.registered.v1"),
+                    new AuthProperties.Cors(List.of("https://portfolio.example")),
+                    new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+            );
+            ProductionSecurityValidator validator = new ProductionSecurityValidator(environment, properties);
+
+            assertThatThrownBy(validator::validateIfProduction)
+                    .as("issuer=%s", issuer)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("APP_JWT_ISSUER");
+        }
+    }
+
+    @Test
     void rejectsDevDatabaseCredentialsInProduction() {
         when(environment.getProperty("spring.datasource.password", ""))
                 .thenReturn("portfolio_dev_change_me");

@@ -77,8 +77,10 @@ app:
     trust-forwarded-headers: ${APP_RATE_LIMIT_TRUST_FORWARDED_HEADERS:false}
     trusted-proxies: ${APP_RATE_LIMIT_TRUSTED_PROXIES:127.0.0.1,::1}
   jwt:
-    issuer: ${APP_JWT_ISSUER:https://api.othmanechaikhi.cv}
-    key-id: ${APP_JWT_KEY_ID:auth-rsa-2026-01}
+    # Valeur de développement local uniquement ; prod exige APP_JWT_ISSUER (HTTPS public).
+    issuer: ${APP_JWT_ISSUER:http://localhost:8081}
+    # Prod exige APP_JWT_KEY_ID ; en local, JwtKeyProvider utilise un kid de dev si vide.
+    key-id: ${APP_JWT_KEY_ID:}
     access-token-expiration-seconds: ${APP_JWT_ACCESS_EXP_SECONDS:900}
     refresh-token-expiration-seconds: ${APP_JWT_REFRESH_EXP_SECONDS:604800}
     private-key-pem: ${APP_JWT_PRIVATE_KEY_PEM:}
