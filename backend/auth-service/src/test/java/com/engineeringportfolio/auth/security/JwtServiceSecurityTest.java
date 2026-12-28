@@ -91,6 +91,20 @@ class JwtServiceSecurityTest {
     }
 
     @Test
+    void rejectsExpiredToken() {
+        String token = Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .issuer(ISSUER)
+                .subject("42")
+                .issuedAt(Date.from(Instant.now().minusSeconds(3600)))
+                .expiration(Date.from(Instant.now().minusSeconds(60)))
+                .signWith(privateKey, Jwts.SIG.RS256)
+                .compact();
+
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(token));
+    }
+
+    @Test
     void rejectsNonRs256Algorithm() {
         String token = Jwts.builder()
                 .id(UUID.randomUUID().toString())

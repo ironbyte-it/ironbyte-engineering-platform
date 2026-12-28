@@ -53,6 +53,8 @@ public class AuthService {
     private final AuthProperties properties;
     private final ObjectProvider<RateLimitService> rateLimitServiceProvider;
     private final Environment environment;
+    private final AuthMetricsService metrics;
+    private final UserCacheService userCacheService;
     private final String dummyPasswordHash;
 
     public AuthService(
@@ -64,7 +66,9 @@ public class AuthService {
             AuthEventPublisher eventPublisher,
             AuthProperties properties,
             ObjectProvider<RateLimitService> rateLimitServiceProvider,
-            Environment environment
+            Environment environment,
+            AuthMetricsService metrics,
+            UserCacheService userCacheService
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -75,50 +79,67 @@ public class AuthService {
         this.properties = properties;
         this.rateLimitServiceProvider = rateLimitServiceProvider;
         this.environment = environment;
+        this.metrics = metrics;
+        this.userCacheService = userCacheService;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
     public AuthSessionResult register(RegisterRequest request) {
-        String normalizedEmail = request.email().trim().toLowerCase();
-        String cleanUsername = request.username().trim();
+        var sample = metrics.startRegister();
+        boolean success = false;
+        try {
+            String normalizedEmail = request.email().trim().toLowerCase();
+            String cleanUsername = request.username().trim();
 
-        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new EmailAlreadyExistsException(normalizedEmail);
+            if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+                throw new EmailAlreadyExistsException(normalizedEmail);
+            }
+
+            User user = new User();
+            user.setUsername(cleanUsername);
+            user.setEmail(normalizedEmail);
+            user.setPasswordHash(passwordEncoder.encode(request.password()));
+            user.setRole(Role.USER);
+            user.setEnabled(true);
+
+            User saved = userRepository.save(user);
+            eventPublisher.publishUserRegistered(saved);
+            log.info("Registered new user id={} email={}", saved.getId(), saved.getEmail());
+            success = true;
+
+            return issueSession(saved, UUID.randomUUID().toString());
+        } finally {
+            metrics.stopRegister(sample, success);
         }
-
-        User user = new User();
-        user.setUsername(cleanUsername);
-        user.setEmail(normalizedEmail);
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setRole(Role.USER);
-        user.setEnabled(true);
-
-        User saved = userRepository.save(user);
-        eventPublisher.publishUserRegistered(saved);
-        log.info("Registered new user id={} email={}", saved.getId(), saved.getEmail());
-
-        return issueSession(saved, UUID.randomUUID().toString());
     }
 
     @Transactional
     public AuthSessionResult login(LoginRequest request) {
-        String normalizedEmail = request.email().trim().toLowerCase();
-        enforceAccountLoginRateLimit(normalizedEmail);
+        var sample = metrics.startLogin();
+        boolean success = false;
+        try {
+            String normalizedEmail = request.email().trim().toLowerCase();
+            enforceAccountLoginRateLimit(normalizedEmail);
 
-        User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+            User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
 
-        if (user == null) {
-            passwordEncoder.matches(request.password(), dummyPasswordHash);
-            throw new InvalidCredentialsException();
+            if (user == null) {
+                // Execute constant-cost BCrypt verification to mitigate user-enumeration timing side channels.
+                passwordEncoder.matches(request.password(), dummyPasswordHash);
+                throw new InvalidCredentialsException();
+            }
+
+            if (!user.isEnabled() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+                throw new InvalidCredentialsException();
+            }
+
+            log.info("User authenticated id={} role={}", user.getId(), user.getRole().getClientValue());
+            success = true;
+            return issueSession(user, UUID.randomUUID().toString());
+        } finally {
+            metrics.stopLogin(sample, success);
         }
-
-        if (!user.isEnabled() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new InvalidCredentialsException();
-        }
-
-        log.info("User authenticated id={} role={}", user.getId(), user.getRole().getClientValue());
-        return issueSession(user, UUID.randomUUID().toString());
     }
 
     private void enforceAccountLoginRateLimit(String normalizedEmail) {
@@ -231,6 +252,7 @@ public class AuthService {
         user.setRole(role);
         User saved = userRepository.save(user);
         refreshTokenRepository.revokeAllForUser(saved.getId());
+        userCacheService.evictUser(saved.getId());
         log.info("Admin updated role for userId={} to {} and revoked refresh tokens",
                 saved.getId(), saved.getRole());
         return UserDto.fromEntity(saved);
@@ -245,6 +267,7 @@ public class AuthService {
             refreshTokenRepository.revokeAllForUser(userId);
         }
         User saved = userRepository.save(user);
+        userCacheService.evictUser(saved.getId());
         log.info("Admin updated enabled={} for userId={}", saved.isEnabled(), saved.getId());
         return UserDto.fromEntity(saved);
     }

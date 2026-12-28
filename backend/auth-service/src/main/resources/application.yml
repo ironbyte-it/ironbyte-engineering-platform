@@ -13,6 +13,9 @@ spring:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 5000
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      leak-detection-threshold: 2000
   jpa:
     open-in-view: false
     hibernate:
@@ -62,6 +65,8 @@ springdoc:
     persist-authorization: false
 
 app:
+  cache:
+    user-ttl-seconds: ${APP_CACHE_USER_TTL_SECONDS:60}
   redis:
     allow-local-fallback: ${APP_REDIS_ALLOW_LOCAL_FALLBACK:false}
   rate-limit:

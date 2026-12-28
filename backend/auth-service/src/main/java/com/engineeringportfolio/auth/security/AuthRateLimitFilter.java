@@ -1,6 +1,7 @@
 package com.engineeringportfolio.auth.security;
 
 import com.engineeringportfolio.auth.dto.ApiErrorResponse;
+import com.engineeringportfolio.auth.service.AuthMetricsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -22,6 +23,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private final RateLimitService rateLimitService;
     private final ObjectMapper objectMapper;
     private final ClientIpResolver clientIpResolver;
+    private final AuthMetricsService metrics;
     private final int loginLimitPerMinute;
     private final int registerLimitPerMinute;
     private final int refreshLimitPerMinute;
@@ -29,11 +31,13 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     public AuthRateLimitFilter(
             RateLimitService rateLimitService,
             Environment environment,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            AuthMetricsService metrics
     ) {
         this.rateLimitService = rateLimitService;
         this.objectMapper = objectMapper;
         this.clientIpResolver = new ClientIpResolver(environment);
+        this.metrics = metrics;
         this.loginLimitPerMinute = Integer.parseInt(
                 environment.getProperty("app.rate-limit.login-per-minute", "20")
         );
@@ -80,6 +84,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         try {
             boolean allowed = rateLimitService.tryConsume(key, limit, Duration.ofMinutes(1));
             if (!allowed) {
+                metrics.incrementRateLimitRejected();
                 response.setHeader(HttpHeaders.RETRY_AFTER, "60");
                 writeError(response, request, HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMIT_EXCEEDED",
                         "Too many requests. Please try again later.");

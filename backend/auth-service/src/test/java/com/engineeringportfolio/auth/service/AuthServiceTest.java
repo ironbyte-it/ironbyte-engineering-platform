@@ -60,6 +60,10 @@ class AuthServiceTest {
     private ObjectProvider<RateLimitService> rateLimitServiceProvider;
     @Mock
     private Environment environment;
+    @Mock
+    private AuthMetricsService metrics;
+    @Mock
+    private UserCacheService userCacheService;
 
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
@@ -91,7 +95,9 @@ class AuthServiceTest {
                 eventPublisher,
                 props,
                 rateLimitServiceProvider,
-                environment
+                environment,
+                metrics,
+                userCacheService
         );
     }
 

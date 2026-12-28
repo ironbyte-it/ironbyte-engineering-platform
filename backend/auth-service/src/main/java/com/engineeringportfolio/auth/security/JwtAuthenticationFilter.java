@@ -2,6 +2,8 @@ package com.engineeringportfolio.auth.security;
 
 import com.engineeringportfolio.auth.entity.User;
 import com.engineeringportfolio.auth.repository.UserRepository;
+import com.engineeringportfolio.auth.service.AuthMetricsService;
+import com.engineeringportfolio.auth.service.UserCacheService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -29,16 +31,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final TokenRevocationService tokenRevocationService;
+    private final UserCacheService userCacheService;
     private final ObjectProvider<UserRepository> userRepositoryProvider;
+    private final AuthMetricsService metrics;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             TokenRevocationService tokenRevocationService,
-            ObjectProvider<UserRepository> userRepositoryProvider
+            UserCacheService userCacheService,
+            ObjectProvider<UserRepository> userRepositoryProvider,
+            AuthMetricsService metrics
     ) {
         this.jwtService = jwtService;
         this.tokenRevocationService = tokenRevocationService;
+        this.userCacheService = userCacheService;
         this.userRepositoryProvider = userRepositoryProvider;
+        this.metrics = metrics;
     }
 
     @Override
@@ -59,17 +67,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        var sample = metrics.startJwtValidation();
+        boolean rejected = false;
         try {
             Claims claims = jwtService.parseAndValidate(token);
             String jti = claims.getId();
 
             try {
                 if (tokenRevocationService.isAccessTokenRevoked(jti)) {
+                    rejected = true;
                     SecurityContextHolder.clearContext();
                     filterChain.doFilter(request, response);
                     return;
                 }
             } catch (RevocationStoreUnavailableException ex) {
+                rejected = true;
                 SecurityContextHolder.clearContext();
                 writeServiceUnavailable(request, response, "REVOCATION_STORE_UNAVAILABLE",
                         "Authentication revocation store is temporarily unavailable");
@@ -81,20 +93,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String username = claims.get("username", String.class);
             String role = claims.get("role", String.class);
 
-            UserRepository userRepository = userRepositoryProvider.getIfAvailable();
-            if (userRepository != null) {
-                User currentUser = userRepository.findById(userId).orElse(null);
-                if (currentUser == null || !currentUser.isEnabled()) {
-                    SecurityContextHolder.clearContext();
-                    filterChain.doFilter(request, response);
-                    return;
-                }
-                String currentRole = currentUser.getRole().getClientValue();
-                if (role == null || !role.equalsIgnoreCase(currentRole)) {
-                    SecurityContextHolder.clearContext();
-                    filterChain.doFilter(request, response);
-                    return;
-                }
+            // Use short-lived cache to avoid a DB round-trip on every authenticated request.
+            // Cache is evicted on account disablement or role change.
+            UserCacheService.CachedUserState cached = userCacheService.getUserState(userId);
+            if (cached == null || !cached.enabled()) {
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
+            String currentRole = cached.role().getClientValue();
+            if (role == null || !role.equalsIgnoreCase(currentRole)) {
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
             }
 
             String springAuthority = "admin".equalsIgnoreCase(role) ? "ROLE_ADMIN" : "ROLE_USER";
@@ -108,7 +119,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authentication);
         } catch (JwtException | IllegalArgumentException ex) {
+            rejected = true;
             SecurityContextHolder.clearContext();
+        } finally {
+            metrics.stopJwtValidation(sample, rejected);
         }
 
         filterChain.doFilter(request, response);
