@@ -157,6 +157,7 @@ class RateLimitFilterTest {
                 null,
                 new GatewayProperties.SecurityConfig(
                         "http://localhost:8081/api/v1/auth/.well-known/jwks.json",
+                        null,
                         new GatewayProperties.SecurityConfig.RateLimitConfig(
                                 1, 10, 30, 100, true, List.of("127.0.0.1"))
                 ),
@@ -260,6 +261,7 @@ class RateLimitFilterTest {
                 null,
                 new GatewayProperties.SecurityConfig(
                         "http://localhost:8081/api/v1/auth/.well-known/jwks.json",
+                        null,
                         new GatewayProperties.SecurityConfig.RateLimitConfig(
                                 login, register, refresh, defaultLimit, false, List.of("127.0.0.1"))
                 ),

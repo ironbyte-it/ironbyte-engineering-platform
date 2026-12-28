@@ -65,6 +65,7 @@ import static org.mockito.Mockito.when;
                 "app.graphql.introspection-enabled=false",
                 "app.graphql.cache-enabled=false",
                 "app.cors.allowed-origins=https://portfolio.example.com,https://admin.example.com",
+                "app.security.jwt.issuer=https://issuer.test",
                 "management.endpoint.health.show-details=never",
                 "management.health.redis.enabled=false"
         }
@@ -73,7 +74,7 @@ import static org.mockito.Mockito.when;
 class ApiGatewayE2ETest {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final String ISSUER = "https://api.othmanechaikhi.cv";
+    private static final String ISSUER = "https://issuer.test";
     private static final String KID = "e2e-kid";
     private static final String ALLOWED_ORIGIN = "https://portfolio.example.com";
 

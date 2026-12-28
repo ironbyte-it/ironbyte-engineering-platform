@@ -29,11 +29,14 @@ public record GatewayProperties(
             String analytics
     ) {}
 
-    /** Security settings: JWKS URI and rate limiting. */
+    /** Security settings: JWKS URI, expected JWT issuer and rate limiting. */
     public record SecurityConfig(
             String jwksUri,
+            JwtConfig jwt,
             RateLimitConfig rateLimit
     ) {
+        /** Expected JWT issuer ({@code iss} claim). Mandatory in prod. */
+        public record JwtConfig(String issuer) {}
 
         public record RateLimitConfig(
                 int loginPerMinute,

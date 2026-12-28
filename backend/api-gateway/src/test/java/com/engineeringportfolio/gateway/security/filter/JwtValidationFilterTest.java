@@ -1,5 +1,6 @@
 package com.engineeringportfolio.gateway.security.filter;
 
+import com.engineeringportfolio.gateway.config.GatewayProperties;
 import com.engineeringportfolio.gateway.security.client.JwksClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
@@ -9,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.WebFilterChain;
@@ -21,6 +21,7 @@ import java.security.PrivateKey;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -49,12 +50,34 @@ class JwtValidationFilterTest {
         otherKeyPair = generator.generateKeyPair();
     }
 
+    private static GatewayProperties propertiesWithIssuer(String issuer) {
+        return new GatewayProperties(
+                null,
+                new GatewayProperties.SecurityConfig(
+                        "https://auth.example.test/api/v1/auth/.well-known/jwks.json",
+                        new GatewayProperties.SecurityConfig.JwtConfig(issuer),
+                        new GatewayProperties.SecurityConfig.RateLimitConfig(
+                                20, 10, 30, 100, false, List.of("127.0.0.1", "::1"))
+                ),
+                null,
+                null
+        );
+    }
+
     @BeforeEach
     void setUp() {
         jwksClient = mock(JwksClient.class);
-        MockEnvironment environment = new MockEnvironment()
-                .withProperty("app.security.jwt.issuer", ISSUER);
-        filter = new JwtValidationFilter(jwksClient, new ObjectMapper(), environment);
+        filter = new JwtValidationFilter(jwksClient, new ObjectMapper(), propertiesWithIssuer(ISSUER));
+    }
+
+    @Test
+    void failsFastWhenJwtIssuerIsMissingOrBlank() {
+        assertThatThrownBy(() -> new JwtValidationFilter(jwksClient, new ObjectMapper(), propertiesWithIssuer(" ")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("app.security.jwt.issuer");
+        assertThatThrownBy(() -> new JwtValidationFilter(jwksClient, new ObjectMapper(), propertiesWithIssuer(null)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("app.security.jwt.issuer");
     }
 
     private static String token(PrivateKey key, String role, Instant issuedAt, Instant expiresAt) {
@@ -237,6 +260,27 @@ class JwtValidationFilterTest {
     }
 
     @Test
+    void authPublicPrefixLookalikesRequireToken() {
+        for (String path : List.of(
+                "/api/v1/auth/loginAnything",
+                "/api/v1/auth/login/extra",
+                "/api/v1/auth/registerx",
+                "/api/v1/auth/refresh-token",
+                "/api/v1/auth/logout/extra",
+                "/api/v1/auth/.well-known/jwks.json.bak")) {
+            MockServerWebExchange exchange = exchange(HttpMethod.POST, path, null);
+            AtomicBoolean called = new AtomicBoolean();
+
+            run(exchange, called).block();
+
+            assertThat(called).as(path).isFalse();
+            assertThat(exchange.getResponse().getStatusCode()).as(path).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(exchange.getResponse().getBodyAsString().block()).as(path).contains("MISSING_TOKEN");
+        }
+        verifyNoInteractions(jwksClient);
+    }
+
+    @Test
     void corsPreflightOnProtectedRoutePassesWithoutToken() {
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.method(HttpMethod.OPTIONS, "/api/v1/projects")
@@ -254,13 +298,16 @@ class JwtValidationFilterTest {
 
     @Test
     void healthProbesArePublicButOtherActuatorEndpointsRequireToken() {
-        AtomicBoolean healthCalled = new AtomicBoolean();
-        run(exchange(HttpMethod.GET, "/actuator/health", null), healthCalled).block();
-        assertThat(healthCalled).isTrue();
-
-        AtomicBoolean livenessCalled = new AtomicBoolean();
-        run(exchange(HttpMethod.GET, "/actuator/health/liveness", null), livenessCalled).block();
-        assertThat(livenessCalled).isTrue();
+        for (String path : List.of(
+                "/actuator/health",
+                "/actuator/health/liveness",
+                "/actuator/health/readiness",
+                "/health/live",
+                "/health/ready")) {
+            AtomicBoolean called = new AtomicBoolean();
+            run(exchange(HttpMethod.GET, path, null), called).block();
+            assertThat(called).as(path).isTrue();
+        }
 
         AtomicBoolean metricsCalled = new AtomicBoolean();
         MockServerWebExchange metrics = exchange(HttpMethod.GET, "/actuator/prometheus", null);
@@ -268,6 +315,25 @@ class JwtValidationFilterTest {
         assertThat(metricsCalled).isFalse();
         assertThat(metrics.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(metrics.getResponse().getBodyAsString().block()).contains("MISSING_TOKEN");
+    }
+
+    @Test
+    void healthPrefixLookalikesRequireToken() {
+        for (String path : List.of(
+                "/actuator/health/unknown",
+                "/actuator/health/liveness/extra",
+                "/health/unknown",
+                "/health/live/extra",
+                "/health/ready/anything")) {
+            MockServerWebExchange exchange = exchange(HttpMethod.GET, path, null);
+            AtomicBoolean called = new AtomicBoolean();
+
+            run(exchange, called).block();
+
+            assertThat(called).as(path).isFalse();
+            assertThat(exchange.getResponse().getStatusCode()).as(path).isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+        verifyNoInteractions(jwksClient);
     }
 
     @Test

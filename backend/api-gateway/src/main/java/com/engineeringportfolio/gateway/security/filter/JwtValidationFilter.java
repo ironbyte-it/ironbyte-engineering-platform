@@ -1,5 +1,6 @@
 package com.engineeringportfolio.gateway.security.filter;
 
+import com.engineeringportfolio.gateway.config.GatewayProperties;
 import com.engineeringportfolio.gateway.security.client.JwksClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
@@ -10,7 +11,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,7 +23,6 @@ import reactor.core.publisher.Mono;
 import java.security.PublicKey;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -59,28 +58,49 @@ public class JwtValidationFilter implements WebFilter, Ordered {
 
     private static final Set<String> REQUIRED_CLAIMS = Set.of("jti", "sub", "exp", "iat", "iss");
 
+    /**
+     * Routes publiques intentionnellement accessibles sans jeton.
+     *
+     * <p>La correspondance est strictement exacte (pas de {@code startsWith}) afin qu'un
+     * chemin comme {@code /api/v1/auth/loginAnything} ou {@code /health/live/extra} ne
+     * contourne pas la validation JWT. Les sous-routes publiques (probes Actuator,
+     * alias de santé) sont listées explicitement.
+     */
+    private static final Set<String> PUBLIC_EXACT_PATHS = Set.of(
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/logout",
+            "/api/v1/auth/.well-known/jwks.json",
+            "/actuator/health",
+            "/actuator/health/liveness",
+            "/actuator/health/readiness",
+            "/health/live",
+            "/health/ready"
+    );
+
     private final JwksClient jwksClient;
     private final ObjectMapper objectMapper;
     private final String issuer;
-    private final List<String> skipPaths;
 
     public JwtValidationFilter(JwksClient jwksClient,
                                ObjectMapper objectMapper,
-                               Environment environment) {
+                               GatewayProperties properties) {
         this.jwksClient = jwksClient;
         this.objectMapper = objectMapper;
-        this.issuer = environment.getProperty("app.security.jwt.issuer", "https://api.othmanechaikhi.cv");
-        this.skipPaths = List.of(
-                "/api/v1/auth/login",
-                "/api/v1/auth/register",
-                "/api/v1/auth/refresh",
-                "/api/v1/auth/logout",
-                "/api/v1/auth/.well-known/jwks.json",
-                "/actuator/health",
-                "/health/",
-                "/v3/api-docs/",
-                "/swagger-ui/"
-        );
+        String configuredIssuer = properties != null
+                && properties.security() != null
+                && properties.security().jwt() != null
+                ? properties.security().jwt().issuer()
+                : null;
+        if (configuredIssuer == null || configuredIssuer.isBlank()) {
+            throw new IllegalStateException("app.security.jwt.issuer is required");
+        }
+        this.issuer = configuredIssuer.trim();
+    }
+
+    private static boolean isPublicPath(String path) {
+        return PUBLIC_EXACT_PATHS.contains(path);
     }
 
     /**
@@ -107,8 +127,8 @@ public class JwtValidationFilter implements WebFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        // Ne pas valider les routes d'authentification ni les endpoints publics
-        if (skipPaths.stream().anyMatch(path::startsWith)) {
+        // Ne pas valider les routes d'authentification ni les endpoints publics (match exact)
+        if (isPublicPath(path)) {
             return chain.filter(exchange);
         }
 

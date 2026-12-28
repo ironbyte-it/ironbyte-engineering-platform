@@ -1,5 +1,14 @@
 # Production profile — strict security & externally supplied secrets required
 # ProductionSecurityValidator échoue au démarrage si une règle ci-dessous est violée.
+# Toutes les URLs de services et la configuration JWT sont obligatoires : aucun fallback
+# localhost ni domaine par défaut n'est autorisé en production.
+spring:
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+
 management:
   endpoint:
     health:
@@ -10,11 +19,18 @@ management:
         enabled: true
 
 app:
+  gateway:
+    auth: ${APP_GATEWAY_ROUTE_AUTH}
+    portfolio: ${APP_GATEWAY_ROUTE_PORTFOLIO}
+    blog: ${APP_GATEWAY_ROUTE_BLOG}
+    media: ${APP_GATEWAY_ROUTE_MEDIA}
+    contact: ${APP_GATEWAY_ROUTE_CONTACT}
+    analytics: ${APP_GATEWAY_ROUTE_ANALYTICS}
   security:
-    jwks-uri: ${APP_JWKS_URI:https://auth-service.othmanechaikhi.cv/api/v1/auth/.well-known/jwks.json}
+    jwks-uri: ${APP_JWKS_URI}
     jwt:
-      issuer: ${APP_JWT_ISSUER:https://api.othmanechaikhi.cv}
+      issuer: ${APP_JWT_ISSUER}
   cors:
-    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
   graphql:
     introspection-enabled: false

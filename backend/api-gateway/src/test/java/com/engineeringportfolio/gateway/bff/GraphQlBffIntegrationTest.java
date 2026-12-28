@@ -57,13 +57,14 @@ import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
         "app.graphql.introspection-enabled=false",
-        "app.graphql.cache-enabled=false"
+        "app.graphql.cache-enabled=false",
+        "app.security.jwt.issuer=https://issuer.test"
 })
 @AutoConfigureWebTestClient
 @ActiveProfiles("test")
 class GraphQlBffIntegrationTest {
 
-    private static final String ISSUER = "https://api.othmanechaikhi.cv";
+    private static final String ISSUER = "https://issuer.test";
 
     private static KeyPair keyPair;
 
