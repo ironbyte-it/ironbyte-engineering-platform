@@ -5,6 +5,7 @@ import com.engineeringportfolio.auth.security.AuthRateLimitFilter;
 import com.engineeringportfolio.auth.security.CsrfOriginFilter;
 import com.engineeringportfolio.auth.security.JwtAuthenticationFilter;
 import com.engineeringportfolio.auth.security.RateLimitService;
+import com.engineeringportfolio.auth.service.AuthMetricsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
@@ -67,9 +68,10 @@ public class SecurityConfig {
     public AuthRateLimitFilter authRateLimitFilter(
             RateLimitService rateLimitService,
             Environment environment,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            AuthMetricsService metrics
     ) {
-        return new AuthRateLimitFilter(rateLimitService, environment, objectMapper);
+        return new AuthRateLimitFilter(rateLimitService, environment, objectMapper, metrics);
     }
 
     @Bean
