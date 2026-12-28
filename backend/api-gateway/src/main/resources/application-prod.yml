@@ -1,0 +1,20 @@
+# Production profile — strict security & externally supplied secrets required
+# ProductionSecurityValidator échoue au démarrage si une règle ci-dessous est violée.
+management:
+  endpoint:
+    health:
+      show-details: never
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+app:
+  security:
+    jwks-uri: ${APP_JWKS_URI:https://auth-service.othmanechaikhi.cv/api/v1/auth/.well-known/jwks.json}
+    jwt:
+      issuer: ${APP_JWT_ISSUER:https://api.othmanechaikhi.cv}
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
+  graphql:
+    introspection-enabled: false

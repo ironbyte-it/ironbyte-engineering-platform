@@ -1,6 +1,6 @@
 # Rapport d'Avancement — Engineering Portfolio Platform
 
-> **Date :** 22 décembre 2026  
+> **Date :** 28 décembre 2026  
 > **Référentiel :** Cahier Technique — Engineering Portfolio Platform (Phases 0 à 3)  
 > **Objectif :** Synthèse factuelle de ce qui est implémenté, testé et validé, et feuille de route du reste à développer.
 
@@ -14,7 +14,7 @@
 | **Phase 1 — Infra locale & CI** | Docker Compose (`ironbyte-local-infrastructure`), PostgreSQL 17, Redis 7.4, Kafka 4.1.1, MinIO/SILO, GitHub Actions | ✅ Terminé & validé (`4/4 healthy`) | 6 bases créées (`auth_db`, `portfolio_db`, `blog_db`, `contact_db`, `media_db`, `analytics_db`), `validate-infrastructure.ps1`, `backend-ci.yml`, `security-scan.yml` |
 | **Phase 2 — Auth Service (SEC-001 à 006)** | Java 21, Spring Boot 3.5.16, Flyway, RS256, Redis, Kafka | ✅ Implémenté & Testé | **30/30 tests passants**, SEC-001 à SEC-006 corrigés, CVE-2026-54291 & CVE-2026-41731 corrigées, CI Maven + Trivy vertes |
 | **Frontend Angular (`frontend/angular-app`)** | Angular 21, SSR, i18n, SCSS, Vitest | ✅ Opérationnel (mode mock + Auth réelle prête) | Pages publiques + Admin, `AuthInterceptor`, `AuthService`, `validateEnvironment()`, SVG sanitisés, 404 |
-| **API Gateway + BFF GraphQL** | Java 21, Spring Cloud Gateway, Spring for GraphQL | ⏳ Phase 3 (Lot 1) | Point d'entrée `:8080`, routage `/api/v1/*`, `/graphql`, JWKS, Rate Limiting |
+| **API Gateway + BFF GraphQL** | Java 21, Spring Cloud Gateway, Spring for GraphQL | ✅ Implémenté & Testé (Phases A–F) | Point d'entrée `:8080`, routage `/api/v1/*`, `/graphql`, JWKS RS256, Rate Limiting Redis, CORS, E2E + CI dédiée — **132/132 tests passants** |
 | **Portfolio Service** | Python, FastAPI, Alembic, `portfolio_db` | ⏳ Phase 4 (Lot 2) | Profile, Skills, Experiences, Certifications, Values, Projects |
 | **Blog & Community Service** | PHP, Laravel 11, `blog_db`, Kafka | ⏳ Phase 5 (Lot 3) | Articles, commentaires, réactions, forum communautaire |
 | **Media Service** | Python, FastAPI, MinIO / SILO, `media_db` | ⏳ Phase 5 (Lot 3) | Upload sécurisé, contrôle MIME, URLs signées |
@@ -48,7 +48,8 @@
 - **Documentation :** `infrastructure/README.md`.
 - **GitHub Actions :**
   - `.github/workflows/frontend-ci.yml` : Vitest, build SSR, `npm audit --omit=dev --audit-level=high` bloquant, build Docker.
-  - `.github/workflows/backend-ci.yml` : Maven `verify` (JDK 21) + Trivy FS scan (`aquasecurity/trivy-action@v0.36.0`).
+  - `.github/workflows/backend-ci.yml` : Maven `verify` (JDK 21) + Trivy FS scan (`aquasecurity/trivy-action@v0.36.0`) pour `auth-service`.
+  - `.github/workflows/api-gateway-ci.yml` : Maven `verify` (JDK 21) + upload des rapports Surefire + Trivy FS scan HIGH/CRITICAL pour `api-gateway`.
   - `.github/workflows/security-scan.yml` : Trivy secret scan + Trivy backend dependency scan.
 
 ### 2.3 Phase 2 — Microservice `auth-service` (`backend/auth-service/`)
@@ -87,19 +88,48 @@
 
 ---
 
+### 2.5 API Gateway + BFF GraphQL (`backend/api-gateway/`) — Lot 1 (Phases A–F)
+- **Socle :** Java 21, Spring Boot `3.5.16`, Spring Cloud Gateway `2025.0.0`, Spring for GraphQL, WebFlux, Redis, Actuator/Micrometer Prometheus (`:8080`).
+- **Routage REST (`GatewayConfig`) :**
+  - `/api/v1/auth/**` → `auth-service` (`:8081`) ; `/api/v1/portfolio/**` et `/api/v1/projects/**` → `portfolio-service` (`:8082`) ; `/api/v1/blog/**` et `/api/v1/community/**` → `blog-community-service` (`:8083`) ; `/api/v1/media/**` → `media-service` (`:8084`) ; `/api/v1/contact/**` → `contact-service` (`:8085`) ; `/api/v1/analytics/**` → `analytics-service` (`:8086`).
+  - `/graphql` n'est pas routé : il est servi localement par le BFF.
+- **Filtres WebFlux (ordre d'exécution) :**
+  - `CorrelationIdFilter` (-1000) : génère un UUID si absent, n'accepte que `^[A-Za-z0-9._-]{1,64}$` (anti-injection logs/headers), propage et renvoie `X-Correlation-ID`.
+  - `SecurityHeadersFilter` (-950) : `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Strict-Transport-Security` uniquement en HTTPS.
+  - `RateLimitFilter` (-800) : Redis, limites par minute (`login` 20, `register` 10, `refresh` 30, défaut 100), `429` + `Retry-After: 60` + `application/problem+json` (`RATE_LIMIT_EXCEEDED`), fail-closed `503` (`RATE_LIMIT_STORE_UNAVAILABLE`) en prod.
+  - `JwtValidationFilter` (-700) : RS256 uniquement via JWKS `auth-service`, issuer/claims `jti,sub,exp,iat,iss` vérifiés ; `OPTIONS` (preflight CORS) laissé passer ; `/graphql` accepte l'anonyme sans header `Authorization`, mais tout jeton fourni est validé ; `/actuator/health*` et `/health/**` publics ; le reste d'`/actuator/**` exige un jeton.
+  - `TokenRevocationCheckFilter` (-600) : vérifie `auth:revoked:jti:<jti>` dans Redis sur `Schedulers.boundedElastic()`, `401 TOKEN_REVOKED`, fail-closed `503 REVOCATION_STORE_UNAVAILABLE` en prod.
+  - `SecurityConfig` : CORS unique via `app.cors.allowed-origins` (origines exactes, wildcard interdit, credentials autorisés), CORS couvre `/**` dont `/graphql` ; API stateless (CSRF/Basic/form désactivés).
+- **BFF GraphQL Schema-First (`schema.graphqls`) :**
+  - Requêtes : `homePage`, `profile`, `skills`, `softSkills`, `languages`, `hobbies`, `experiences`, `certifications`, `values`, `projects`, `project`, `blogPosts`, `blogPost`, `dashboardStats`.
+  - Clients REST dédiés (`PortfolioBffClient`, `BlogBffClient`, `AnalyticsBffClient`) sur contrats `/api/v1/portfolio/*`, `/api/v1/projects`, `/api/v1/blog/posts`, `/api/v1/blog/comments?postIds=`, `/api/v1/analytics/dashboard` ; aucune logique métier dans le gateway.
+  - `BlogCommentsDataLoader` : un seul appel batch par requête pour tous les commentaires (anti-N+1), `commentCount` et `comments` partagent le même chargement.
+  - Instrumentation : `maxQueryDepth = 6` (`QUERY_TOO_DEEP`), `maxQueryComplexity = 150` (`QUERY_TOO_COMPLEX`), introspection désactivée en prod (`INTROSPECTION_DISABLED`, `__typename` autorisé).
+  - Erreurs typées via `BffExceptionResolver` : `BAD_USER_INPUT`, `FORBIDDEN`, `NOT_FOUND`, `UPSTREAM_UNAVAILABLE`, `UPSTREAM_ERROR`, `INTERNAL_ERROR` + extensions `code`, `service`, `status` ; aucun message interne ni URL amont.
+  - Cache Redis `GraphQlQueryCacheInterceptor` : requêtes `query` publiques (sans `Authorization`, sans erreur) sous `gql:cache:public:<sha256>`, TTL 60 s par défaut, fail-open.
+  - `dashboardStats` : rôle `admin` requis (`GraphQlUser` injecté depuis le JWT), sinon `FORBIDDEN`.
+- **Durcissement production :** `ProductionSecurityValidator` (`prod` uniquement) impose introspection désactivée, profondeur ≤ 10, complexité ≤ 500, origines CORS exactes HTTPS sans wildcard/chemin, JWKS HTTPS, rate limits > 0 ; `application-prod.yml` force `introspection-enabled: false` et `health.show-details: never`.
+- **Tests (132/132) :**
+  - Unitaires / intégration : `GraphQlBffIntegrationTest` (18), `JwtValidationFilterTest` (15), `BffClientsTest` (13), `ClientIpResolverTest` (12), `RateLimitFilterTest` (10), `GraphQlQueryCacheInterceptorTest` (10), `TokenRevocationCheckFilterTest` (8), `IntrospectionGuardInstrumentationTest` (7), `JwksClientTest` (7), `ProductionSecurityValidatorTest` (7), `CorrelationIdFilterTest` (4), `BffInputsTest` (4), `SecurityConfigTest` (3), `SecurityHeadersFilterTest` (2), `GatewayPropertiesTest` (1), `GatewayApplicationTests` (1).
+  - E2E : `ApiGatewayE2ETest` (10) — vrai serveur Netty, vrai routage vers un stub HTTP aval, JWT RS256 généré, preflight CORS, agrégation `homePage`, DataLoader commentaires, RBAC `dashboardStats`, proxying REST, introspection, rate limit 429, Actuator.
+  - CI : `.github/workflows/api-gateway-ci.yml` (JDK 21, `./mvnw -B verify`, rapports Surefire, Trivy HIGH/CRITICAL).
+- **Documentation :** `backend/api-gateway/README.md`, `docs/api/README.md`, `docs/security/api-gateway-security-review.md`, `ADR-003-api-gateway-bff.md`, `docs/security/threat-model.md`.
+
+---
+
 ## 3. Ce qu'il RESTE à faire (Roadmap)
 
-### 3.1 Phase 3 — API Gateway + BFF GraphQL (`backend/api-gateway/`) — Lot 1
-- [ ] **Stack :** Java 21 + Spring Cloud Gateway + Spring for GraphQL (`:8080`).
-- [ ] **REST & Sécurité :**
+### 3.1 Phase 3 — API Gateway + BFF GraphQL (`backend/api-gateway/`) — Lot 1 ✅
+- [x] **Stack :** Java 21 + Spring Cloud Gateway + Spring for GraphQL (`:8080`).
+- [x] **REST & Sécurité :**
   - Routage `/api/v1/*` vers tous les microservices.
   - Validation des JWT via JWKS (`auth-service`).
   - CORS centralisé, headers sécurité (`CSP`, `X-Frame-Options: DENY`, `nosniff`, `HSTS`), Rate Limiting Redis, `X-Correlation-ID`.
-- [ ] **BFF GraphQL (`/graphql`) :**
-  - Schema-First (`.graphqls`), requêtes agrégées (`GetHomePage`, `projects`, `blogPosts`, `dashboardStats`).
+- [x] **BFF GraphQL (`/graphql`) :**
+  - Schema-First (`.graphqls`), requêtes agrégées (`homePage`, `projects`, `blogPosts`, `dashboardStats`).
   - `maxQueryDepth = 6`, `maxQueryComplexity = 150`, introspection désactivée en prod.
   - `DataLoader` anti-N+1 + cache Redis.
-- [ ] Tests d'intégration / contrat + workflow CI dédié `api-gateway-ci.yml`.
+- [x] Tests d'intégration / E2E + workflow CI dédié `api-gateway-ci.yml` + revue de sécurité.
 
 ### 3.2 Phase 4 — Portfolio Service (`backend/portfolio-service/`) — Lot 2
 - [ ] **Stack :** Python + FastAPI + Pydantic v2 + Alembic + PostgreSQL (`portfolio_db`).
@@ -127,8 +157,8 @@
 
 ## 4. Prochaines étapes recommandées (ordre d'exécution)
 
-1. **Créer `backend/api-gateway` (Phase 3)** sur `:8080` avec routage REST `/api/v1/auth/**` vers `auth-service` et validation JWKS.
-2. **Développer `backend/portfolio-service` (Phase 4)** puis brancher les premiers resolvers GraphQL.
-3. **Développer `blog-community-service` et `media-service` (Phase 5)**.
-4. **Développer `contact-notification-service` et `analytics-service` (Phase 6)** autour de Kafka.
+1. **Développer `backend/portfolio-service` (Phase 4)** sur les contrats `/api/v1/portfolio/*` et `/api/v1/projects` déjà consommés par le BFF (`PortfolioBffClient`).
+2. **Développer `blog-community-service` et `media-service` (Phase 5)** sur `/api/v1/blog/*`, `/api/v1/community/*`, `/api/v1/media/*`.
+3. **Développer `contact-notification-service` et `analytics-service` (Phase 6)** autour de Kafka, sur `/api/v1/contact/*` et `/api/v1/analytics/dashboard`.
+4. **Brancher les services réels** : vérifier que chaque microservice valide aussi le JWT (le gateway n'est pas l'unique barrière) et exposer une métrique/collecte Prometheus authentifiée pour `/actuator/prometheus`.
 5. **Finaliser Angular + Kubernetes + CI/CD (Phase 7)** avant mise en production.
