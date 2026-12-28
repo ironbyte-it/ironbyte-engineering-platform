@@ -1,0 +1,6 @@
+# Local standalone profile (no external infra required)
+spring:
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6380}
