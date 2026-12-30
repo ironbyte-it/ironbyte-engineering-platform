@@ -15,6 +15,9 @@ spring:
       host: ${SPRING_DATA_REDIS_HOST:}
       port: ${SPRING_DATA_REDIS_PORT:6379}
       password: ${SPRING_DATA_REDIS_PASSWORD:}
+  kafka:
+    # Obligatoire lorsque app.kafka.enabled=true (défaut) : aucun fallback localhost:9092 en prod.
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:}
 
 management:
   endpoint:
@@ -41,6 +44,8 @@ app:
     private-key-path: ${APP_JWT_PRIVATE_KEY_PATH:}
     public-key-path: ${APP_JWT_PUBLIC_KEY_PATH:}
     auto-generate-dev-keys: false
+  kafka:
+    enabled: ${APP_KAFKA_ENABLED:true}
   cookie:
     name: ${APP_COOKIE_NAME:refresh_token}
     secure: true

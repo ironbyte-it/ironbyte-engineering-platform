@@ -82,4 +82,11 @@ Variables obligatoires en profil `prod` (aucun fallback) :
 - `.github/dependabot.yml` : mises à jour hebdomadaires Maven (deux services), npm (frontend), Docker (trois images) et GitHub Actions.
 - `.github/workflows/codeql.yml` : analyse CodeQL Java/Kotlin (auth-service et api-gateway, build Maven manuel) et JavaScript/TypeScript (frontend).
 
-**Vérification locale :** `api-gateway` 139 tests, 0 échec ; `auth-service` 74 tests, 0 échec.
+**Vérification locale :** `api-gateway` 139 tests, 0 échec ; `auth-service` 75 tests, 0 échec.
+
+### Remédiation `auth-service`
+
+- `application-prod.yml` exige explicitement `APP_JWT_ISSUER` et `APP_JWT_KEY_ID` (aucun domaine `.cv` ni kid par défaut), ainsi qu'un `SPRING_KAFKA_BOOTSTRAP_SERVERS` non-loopback lorsque `APP_KAFKA_ENABLED=true` (défaut) ; `app.kafka.enabled` est explicite en prod.
+- `ProductionSecurityValidator` valide l'issuer JWT (HTTPS public, sans credentials/query/fragment/loopback) et les serveurs Kafka (aucun localhost/loopback, y compris `PLAINTEXT://` et IPv6 `[::1]`).
+- `JwtKeyProvider` refuse un `key-id` vide lorsque `auto-generate-dev-keys=false`.
+- Preuves : `ProductionSecurityValidatorTest` (6 tests, dont `rejectsInvalidJwtIssuerInProduction` et `rejectsMissingOrLoopbackKafkaBootstrapServersWhenEnabled`).
