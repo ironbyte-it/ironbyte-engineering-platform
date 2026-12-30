@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'feature/**', 'fix/**']
     paths:
       - 'frontend/angular-app/**'
       - '.github/workflows/frontend-ci.yml'

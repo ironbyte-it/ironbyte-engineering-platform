@@ -2,7 +2,7 @@ name: API Gateway CI
 
 on:
   push:
-    branches: [main, develop, 'feature/**']
+    branches: [main, develop, 'feature/**', 'fix/**']
     paths:
       - 'backend/api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
