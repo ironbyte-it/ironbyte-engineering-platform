@@ -20,7 +20,7 @@ ironbyte-engineering-platform/
 ├── frontend/angular-app/                # Angular 21 + TypeScript 5.9 + SCSS + SSR (Express 5) + i18n (EN/FR) + Three.js + Vitest
 ├── backend/
 │   ├── api-gateway/                     # [À FAIRE - Lot 1] Java 21 + Spring Cloud Gateway + Spring for GraphQL (:8080)
-│   ├── auth-service/                    # [FAIT - Lot 1] Java 21 + Spring Boot 3.5 + PostgreSQL/H2 + Flyway + RS256 JWT + Redis + Kafka (:8081)
+│   ├── auth-service/                    # [FAIT - Lot 1] Java 21 + Spring Boot 4.2 + PostgreSQL/H2 + Flyway + RS256 JWT + Redis + Kafka (:8081)
 │   ├── portfolio-service/               # [À FAIRE - Lot 2] Python + FastAPI + Pydantic v2 + Alembic + PostgreSQL (:8001)
 │   ├── blog-community-service/          # [À FAIRE - Lot 3] PHP 8.3 + Laravel 11 + PostgreSQL + Kafka (:8002)
 │   ├── contact-notification-service/    # [À FAIRE - Lot 4] Java 21 + Spring Boot + PostgreSQL + Kafka (:8003)

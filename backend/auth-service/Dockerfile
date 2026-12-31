@@ -8,7 +8,8 @@ RUN mvn -B package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
 
-RUN addgroup -S ironbyte && adduser -S -G ironbyte ironbyte
+RUN apk upgrade --no-cache \
+    && addgroup -S ironbyte && adduser -S -G ironbyte ironbyte
 
 WORKDIR /app
 

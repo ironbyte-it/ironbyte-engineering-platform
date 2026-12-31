@@ -40,7 +40,7 @@ class JwksClientTest {
     private static GatewayProperties properties() {
         return new GatewayProperties(
                 null,
-                new GatewayProperties.SecurityConfig(JWKS_URI, null),
+                new GatewayProperties.SecurityConfig(JWKS_URI, null, null),
                 null,
                 null
         );

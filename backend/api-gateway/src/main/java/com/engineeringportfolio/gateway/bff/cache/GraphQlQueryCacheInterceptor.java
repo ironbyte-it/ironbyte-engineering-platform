@@ -168,7 +168,7 @@ public class GraphQlQueryCacheInterceptor implements WebGraphQlInterceptor {
     }
 
     private static boolean hasAuthorizationHeader(WebGraphQlRequest request) {
-        return request.getHeaders().containsKey(HttpHeaders.AUTHORIZATION);
+        return request.getHeaders().containsHeader(HttpHeaders.AUTHORIZATION);
     }
 
     /**

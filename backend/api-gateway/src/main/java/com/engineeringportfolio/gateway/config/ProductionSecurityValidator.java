@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Échoue rapidement au démarrage lorsque le profil {@code prod} est actif avec une
@@ -39,11 +40,65 @@ public class ProductionSecurityValidator {
     }
 
     public void validateProductionSettings() {
+        validateRedis();
         validateGraphQl(properties.graphql());
         validateCors(properties.cors());
-        validateHttpsUri(properties.security() != null ? properties.security().jwksUri() : null,
+        validateGatewayRoutes(properties.gateway());
+        GatewayProperties.SecurityConfig security = properties.security();
+        validateHttpsUri(security != null ? security.jwksUri() : null,
                 "app.security.jwks-uri");
-        validateRateLimit(properties.security() != null ? properties.security().rateLimit() : null);
+        validateHttpsUri(security != null && security.jwt() != null ? security.jwt().issuer() : null,
+                "app.security.jwt.issuer");
+        validateRateLimit(security != null ? security.rateLimit() : null);
+    }
+
+    private void validateRedis() {
+        String host = environment.getProperty("spring.data.redis.host", "");
+        String password = environment.getProperty("spring.data.redis.password", "");
+        if (host == null || host.isBlank() || isLoopbackHost(host.trim())) {
+            throw new IllegalStateException(
+                    "spring.data.redis.host must be an explicit non-loopback host in prod");
+        }
+        if (password == null || password.isBlank()) {
+            throw new IllegalStateException("spring.data.redis.password is required in prod");
+        }
+    }
+
+    private void validateGatewayRoutes(GatewayProperties.GatewayRouteConfig routes) {
+        if (routes == null) {
+            throw new IllegalStateException("app.gateway routes are required in prod");
+        }
+        validateServiceUri(routes.auth(), "app.gateway.auth");
+        validateServiceUri(routes.portfolio(), "app.gateway.portfolio");
+        validateServiceUri(routes.blog(), "app.gateway.blog");
+        validateServiceUri(routes.media(), "app.gateway.media");
+        validateServiceUri(routes.contact(), "app.gateway.contact");
+        validateServiceUri(routes.analytics(), "app.gateway.analytics");
+    }
+
+    private static void validateServiceUri(String value, String propertyName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(propertyName + " is required in prod");
+        }
+        URI uri;
+        try {
+            uri = URI.create(value.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException(propertyName + " must be a valid absolute http(s) URL in prod");
+        }
+        boolean supportedScheme = "https".equalsIgnoreCase(uri.getScheme())
+                || "http".equalsIgnoreCase(uri.getScheme());
+        if (!supportedScheme
+                || uri.getHost() == null
+                || uri.getUserInfo() != null
+                || uri.getRawQuery() != null
+                || uri.getRawFragment() != null) {
+            throw new IllegalStateException(
+                    propertyName + " must be an absolute http(s) URL without credentials, query or fragment in prod");
+        }
+        if (isLoopbackHost(uri.getHost())) {
+            throw new IllegalStateException(propertyName + " must not target localhost or loopback in prod");
+        }
     }
 
     private void validateGraphQl(GatewayProperties.GraphQlConfig graphql) {
@@ -117,6 +172,31 @@ public class ProductionSecurityValidator {
                 || uri.getUserInfo() != null) {
             throw new IllegalStateException(propertyName + " must be an absolute https URL without credentials in prod");
         }
+        if (isLoopbackHost(uri.getHost())) {
+            throw new IllegalStateException(propertyName + " must not target localhost or loopback in prod");
+        }
+    }
+
+    private static boolean isLoopbackHost(String host) {
+        if (host == null) {
+            return false;
+        }
+        String normalized = host.trim().toLowerCase(Locale.ROOT);
+        while (normalized.endsWith(".")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        if (normalized.startsWith("[") && normalized.endsWith("]")) {
+            normalized = normalized.substring(1, normalized.length() - 1);
+        }
+        return normalized.equals("localhost")
+                || normalized.endsWith(".localhost")
+                || normalized.equals("127.0.0.1")
+                || normalized.startsWith("127.")
+                || normalized.equals("0.0.0.0")
+                || normalized.equals("::1")
+                || normalized.equals("::")
+                || normalized.equals("0:0:0:0:0:0:0:1")
+                || normalized.startsWith("::ffff:127.");
     }
 
     private static void validateRateLimit(GatewayProperties.SecurityConfig.RateLimitConfig rateLimit) {

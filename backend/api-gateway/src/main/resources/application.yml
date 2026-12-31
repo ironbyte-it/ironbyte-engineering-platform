@@ -34,6 +34,9 @@ management:
       application: ${spring.application.name}
 
 app:
+  # Valeurs par défaut de développement local uniquement.
+  # En profil prod, application-prod.yml impose des variables d'environnement explicites
+  # et ProductionSecurityValidator rejette localhost/loopback ainsi que les URLs invalides.
   gateway:
     auth: ${APP_GATEWAY_ROUTE_AUTH:http://localhost:8081}
     portfolio: ${APP_GATEWAY_ROUTE_PORTFOLIO:http://localhost:8082}
@@ -47,7 +50,7 @@ app:
   security:
     jwks-uri: ${APP_JWKS_URI:http://localhost:8081/api/v1/auth/.well-known/jwks.json}
     jwt:
-      issuer: ${APP_JWT_ISSUER:https://api.othmanechaikhi.cv}
+      issuer: ${APP_JWT_ISSUER:http://localhost:8081}
     rate-limit:
       login-per-minute: ${APP_RATE_LIMIT_LOGIN_PER_MINUTE:20}
       register-per-minute: ${APP_RATE_LIMIT_REGISTER_PER_MINUTE:10}

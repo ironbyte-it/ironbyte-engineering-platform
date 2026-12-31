@@ -37,6 +37,8 @@ class ProductionSecurityValidatorTest {
                 .thenReturn("redis");
         when(environment.getProperty("spring.data.redis.password", ""))
                 .thenReturn("StrongProdRedisPass!2026");
+        when(environment.getProperty("spring.kafka.bootstrap-servers", ""))
+                .thenReturn("kafka:9092");
 
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
@@ -82,6 +84,54 @@ class ProductionSecurityValidatorTest {
         assertThatThrownBy(validator2::validateIfProduction)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("CORS");
+    }
+
+    @Test
+    void rejectsMissingOrLoopbackKafkaBootstrapServersWhenEnabled() {
+        when(environment.getProperty("spring.kafka.bootstrap-servers", "")).thenReturn("");
+        AuthProperties missing = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, missing).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("SPRING_KAFKA_BOOTSTRAP_SERVERS");
+
+        when(environment.getProperty("spring.kafka.bootstrap-servers", ""))
+                .thenReturn("kafka:9092,localhost:9092");
+        AuthProperties loopback = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, loopback).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("loopback");
+
+        AuthProperties kafkaDisabled = new AuthProperties(
+                new AuthProperties.Jwt("https://api.example", "prod-kid-1", 900, 604800,
+                        privatePem, publicPem, null, null, false),
+                new AuthProperties.Cookie("refresh_token", true, "Strict", "/api/v1/auth"),
+                new AuthProperties.Kafka(false, "auth.user.registered.v1"),
+                new AuthProperties.Cors(List.of("https://portfolio.example")),
+                new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+        );
+        assertThatCode(() -> new ProductionSecurityValidator(environment, kafkaDisabled).validateIfProduction())
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsInvalidJwtIssuerInProduction() {
+        for (String issuer : new String[] { null, "  ", "http://api.example", "https://localhost",
+                "https://127.0.0.1", "https://user:pass@api.example", "https://api.example?x=1" }) {
+            AuthProperties properties = new AuthProperties(
+                    new AuthProperties.Jwt(issuer, "prod-kid-1", 900, 604800,
+                            privatePem, publicPem, null, null, false),
+                    new AuthProperties.Cookie("refresh_token", true, "Strict", "/api/v1/auth"),
+                    new AuthProperties.Kafka(true, "auth.user.registered.v1"),
+                    new AuthProperties.Cors(List.of("https://portfolio.example")),
+                    new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+            );
+            ProductionSecurityValidator validator = new ProductionSecurityValidator(environment, properties);
+
+            assertThatThrownBy(validator::validateIfProduction)
+                    .as("issuer=%s", issuer)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("APP_JWT_ISSUER");
+        }
     }
 
     @Test

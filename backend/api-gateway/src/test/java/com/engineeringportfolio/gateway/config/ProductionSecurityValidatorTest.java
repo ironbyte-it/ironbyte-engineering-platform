@@ -10,15 +10,44 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ProductionSecurityValidatorTest {
 
+    private static GatewayProperties.GatewayRouteConfig validRoutes() {
+        return new GatewayProperties.GatewayRouteConfig(
+                "https://auth.internal.example",
+                "https://portfolio.internal.example",
+                "https://blog.internal.example",
+                "https://media.internal.example",
+                "https://contact.internal.example",
+                "https://analytics.internal.example"
+        );
+    }
+
     private static GatewayProperties props(GatewayProperties.GraphQlConfig graphql,
                                            GatewayProperties.CorsConfig cors,
                                            GatewayProperties.SecurityConfig security) {
-        return new GatewayProperties(null, security, cors, graphql);
+        return props(validRoutes(), graphql, cors, security);
+    }
+
+    private static GatewayProperties props(GatewayProperties.GatewayRouteConfig gateway,
+                                           GatewayProperties.GraphQlConfig graphql,
+                                           GatewayProperties.CorsConfig cors,
+                                           GatewayProperties.SecurityConfig security) {
+        return new GatewayProperties(gateway, security, cors, graphql);
+    }
+
+    private static GatewayProperties.SecurityConfig security(String jwksUri,
+                                                            String issuer,
+                                                            GatewayProperties.SecurityConfig.RateLimitConfig rateLimit) {
+        return new GatewayProperties.SecurityConfig(
+                jwksUri,
+                new GatewayProperties.SecurityConfig.JwtConfig(issuer),
+                rateLimit
+        );
     }
 
     private static GatewayProperties.SecurityConfig validSecurity() {
-        return new GatewayProperties.SecurityConfig(
+        return security(
                 "https://auth-service.example.com/api/v1/auth/.well-known/jwks.json",
+                "https://issuer.example.com",
                 new GatewayProperties.SecurityConfig.RateLimitConfig(20, 10, 30, 100, false, List.of("127.0.0.1"))
         );
     }
@@ -38,6 +67,8 @@ class ProductionSecurityValidatorTest {
     private static MockEnvironment prodEnvironment() {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("prod");
+        environment.setProperty("spring.data.redis.host", "redis.internal.example");
+        environment.setProperty("spring.data.redis.password", "StrongProdRedisPass!2026");
         return environment;
     }
 
@@ -56,6 +87,7 @@ class ProductionSecurityValidatorTest {
                 new GatewayProperties.GraphQlConfig(100, 10000, true, true, 0),
                 new GatewayProperties.CorsConfig(List.of("*")),
                 new GatewayProperties.SecurityConfig("http://localhost:8081/jwks",
+                        null,
                         new GatewayProperties.SecurityConfig.RateLimitConfig(0, 0, 0, 0, false, List.of()))
         );
         ProductionSecurityValidator validator = new ProductionSecurityValidator(environment, insecure);
@@ -113,22 +145,128 @@ class ProductionSecurityValidatorTest {
     @Test
     void prodRejectsNonHttpsOrCredentialedJwksUri() {
         assertRejected(props(validGraphql(), validCors(),
-                new GatewayProperties.SecurityConfig("http://auth.example.com/jwks",
-                        validSecurity().rateLimit())), "jwks-uri");
+                security("http://auth.example.com/jwks", "https://issuer.example.com", validSecurity().rateLimit())),
+                "jwks-uri");
         assertRejected(props(validGraphql(), validCors(),
-                new GatewayProperties.SecurityConfig("https://user:pass@auth.example.com/jwks",
-                        validSecurity().rateLimit())), "jwks-uri");
+                security("https://user:pass@auth.example.com/jwks", "https://issuer.example.com", validSecurity().rateLimit())),
+                "jwks-uri");
         assertRejected(props(validGraphql(), validCors(), null), "jwks-uri");
+    }
+
+    @Test
+    void prodRejectsLoopbackJwksUri() {
+        assertRejected(props(validGraphql(), validCors(),
+                security("https://localhost/jwks", "https://issuer.example.com", validSecurity().rateLimit())),
+                "loopback");
+        assertRejected(props(validGraphql(), validCors(),
+                security("https://127.0.0.1/jwks", "https://issuer.example.com", validSecurity().rateLimit())),
+                "loopback");
+        assertRejected(props(validGraphql(), validCors(),
+                security("https://[::1]/jwks", "https://issuer.example.com", validSecurity().rateLimit())),
+                "loopback");
+    }
+
+    @Test
+    void prodRejectsMissingNonHttpsOrLoopbackJwtIssuer() {
+        assertRejected(props(validGraphql(), validCors(),
+                security(validSecurity().jwksUri(), null, validSecurity().rateLimit())),
+                "app.security.jwt.issuer");
+        assertRejected(props(validGraphql(), validCors(),
+                security(validSecurity().jwksUri(), "  ", validSecurity().rateLimit())),
+                "app.security.jwt.issuer");
+        assertRejected(props(validGraphql(), validCors(),
+                security(validSecurity().jwksUri(), "http://issuer.example.com", validSecurity().rateLimit())),
+                "app.security.jwt.issuer");
+        assertRejected(props(validGraphql(), validCors(),
+                security(validSecurity().jwksUri(), "https://localhost", validSecurity().rateLimit())),
+                "loopback");
+        assertRejected(props(validGraphql(), validCors(),
+                security(validSecurity().jwksUri(), "https://user:pass@issuer.example.com", validSecurity().rateLimit())),
+                "app.security.jwt.issuer");
+    }
+
+    @Test
+    void prodRejectsMissingLoopbackOrUnsecuredRedis() {
+        MockEnvironment missingHost = new MockEnvironment();
+        missingHost.setActiveProfiles("prod");
+        missingHost.setProperty("spring.data.redis.password", "StrongProdRedisPass!2026");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(missingHost, validProperties())
+                .validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("spring.data.redis.host");
+
+        MockEnvironment loopbackHost = new MockEnvironment();
+        loopbackHost.setActiveProfiles("prod");
+        loopbackHost.setProperty("spring.data.redis.host", "localhost");
+        loopbackHost.setProperty("spring.data.redis.password", "StrongProdRedisPass!2026");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(loopbackHost, validProperties())
+                .validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("spring.data.redis.host");
+
+        MockEnvironment missingPassword = new MockEnvironment();
+        missingPassword.setActiveProfiles("prod");
+        missingPassword.setProperty("spring.data.redis.host", "redis.internal.example");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(missingPassword, validProperties())
+                .validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("spring.data.redis.password");
+    }
+
+    @Test
+    void prodRejectsMissingOrLocalhostUpstreamRoutes() {
+        assertRejected(props(null, validGraphql(), validCors(), validSecurity()), "app.gateway");
+        assertRejected(props(
+                new GatewayProperties.GatewayRouteConfig(null, "https://portfolio.internal.example",
+                        "https://blog.internal.example", "https://media.internal.example",
+                        "https://contact.internal.example", "https://analytics.internal.example"),
+                validGraphql(), validCors(), validSecurity()), "app.gateway.auth");
+        assertRejected(props(
+                new GatewayProperties.GatewayRouteConfig("https://auth.internal.example",
+                        "http://localhost:8082", "https://blog.internal.example",
+                        "https://media.internal.example", "https://contact.internal.example",
+                        "https://analytics.internal.example"),
+                validGraphql(), validCors(), validSecurity()), "app.gateway.portfolio");
+        assertRejected(props(
+                new GatewayProperties.GatewayRouteConfig("http://127.0.0.1:8081",
+                        "https://portfolio.internal.example", "https://blog.internal.example",
+                        "https://media.internal.example", "https://contact.internal.example",
+                        "https://analytics.internal.example"),
+                validGraphql(), validCors(), validSecurity()), "loopback");
+        assertRejected(props(
+                new GatewayProperties.GatewayRouteConfig("https://auth.internal.example",
+                        "https://portfolio.internal.example", "http://[::1]:8083",
+                        "https://media.internal.example", "https://contact.internal.example",
+                        "https://analytics.internal.example"),
+                validGraphql(), validCors(), validSecurity()), "loopback");
+        assertRejected(props(
+                new GatewayProperties.GatewayRouteConfig("https://auth.internal.example",
+                        "https://portfolio.internal.example", "https://blog.internal.example",
+                        "http://0.0.0.0:8084", "https://contact.internal.example",
+                        "https://analytics.internal.example"),
+                validGraphql(), validCors(), validSecurity()), "loopback");
+        assertRejected(props(
+                new GatewayProperties.GatewayRouteConfig("https://auth.internal.example",
+                        "https://portfolio.internal.example", "https://blog.internal.example",
+                        "https://media.internal.example", "ftp://contact.internal.example",
+                        "https://analytics.internal.example"),
+                validGraphql(), validCors(), validSecurity()), "http(s)");
+        assertRejected(props(
+                new GatewayProperties.GatewayRouteConfig("https://auth.internal.example",
+                        "https://portfolio.internal.example", "https://blog.internal.example",
+                        "https://media.internal.example", "https://user:pass@contact.internal.example",
+                        "https://analytics.internal.example"),
+                validGraphql(), validCors(), validSecurity()), "credentials");
     }
 
     @Test
     void prodRejectsZeroOrNegativeRateLimits() {
         assertRejected(props(validGraphql(), validCors(),
-                new GatewayProperties.SecurityConfig(validSecurity().jwksUri(),
+                security(validSecurity().jwksUri(), validSecurity().jwt().issuer(),
                         new GatewayProperties.SecurityConfig.RateLimitConfig(20, 10, 30, 0, false, List.of()))),
                 "strictly positive");
         assertRejected(props(validGraphql(), validCors(),
-                new GatewayProperties.SecurityConfig(validSecurity().jwksUri(), null)),
+                security(validSecurity().jwksUri(), validSecurity().jwt().issuer(), null)),
                 "rate-limit");
     }
 }

@@ -24,10 +24,11 @@ class GatewayPropertiesTest {
                         "http://analytics-service:8086"
                 ),
                 new GatewayProperties.SecurityConfig(
-                        "https://auth-service.othmanechaikhi.cv/api/v1/auth/.well-known/jwks.json",
+                        "https://auth-service.example.test/api/v1/auth/.well-known/jwks.json",
+                        new GatewayProperties.SecurityConfig.JwtConfig("https://issuer.example.test"),
                         new GatewayProperties.SecurityConfig.RateLimitConfig(20, 10, 30, 100, false, List.of("127.0.0.1", "::1"))
                 ),
-                new GatewayProperties.CorsConfig(List.of("https://portfolio.othmanechaikhi.cv")),
+                new GatewayProperties.CorsConfig(List.of("https://portfolio.example.test")),
                 new GatewayProperties.GraphQlConfig(6, 150, false, true, 60)
         );
 
@@ -40,13 +41,14 @@ class GatewayPropertiesTest {
         assertThat(routes.analytics()).isEqualTo("http://analytics-service:8086");
 
         assertThat(props.security().jwksUri()).startsWith("https://");
+        assertThat(props.security().jwt().issuer()).isEqualTo("https://issuer.example.test");
         assertThat(props.security().rateLimit().loginPerMinute()).isEqualTo(20);
         assertThat(props.security().rateLimit().registerPerMinute()).isEqualTo(10);
         assertThat(props.security().rateLimit().refreshPerMinute()).isEqualTo(30);
         assertThat(props.security().rateLimit().defaultPerMinute()).isEqualTo(100);
         assertThat(props.security().rateLimit().trustedProxies()).contains("127.0.0.1");
 
-        assertThat(props.cors().allowedOrigins()).contains("https://portfolio.othmanechaikhi.cv");
+        assertThat(props.cors().allowedOrigins()).contains("https://portfolio.example.test");
         assertThat(props.graphql().maxQueryDepth()).isEqualTo(6);
         assertThat(props.graphql().maxQueryComplexity()).isEqualTo(150);
         assertThat(props.graphql().introspectionEnabled()).isFalse();

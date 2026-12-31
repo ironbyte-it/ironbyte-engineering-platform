@@ -19,7 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.route.RouteLocator;
@@ -57,13 +57,14 @@ import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
         "app.graphql.introspection-enabled=false",
-        "app.graphql.cache-enabled=false"
+        "app.graphql.cache-enabled=false",
+        "app.security.jwt.issuer=https://issuer.test"
 })
 @AutoConfigureWebTestClient
 @ActiveProfiles("test")
 class GraphQlBffIntegrationTest {
 
-    private static final String ISSUER = "https://api.othmanechaikhi.cv";
+    private static final String ISSUER = "https://issuer.test";
 
     private static KeyPair keyPair;
 

@@ -136,14 +136,16 @@ SPRING_DATA_REDIS_PORT=6380
 SPRING_DATA_REDIS_PASSWORD=REPLACE_WITH_REDIS_PASSWORD
 
 # --- Kafka (Domain Events) ---
+# Production with APP_KAFKA_ENABLED=true MUST set an explicit non-loopback SPRING_KAFKA_BOOTSTRAP_SERVERS.
 APP_KAFKA_ENABLED=false
 SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9092
 
 # --- Auth Service JWT (RS256) ---
 # Local dev can use APP_JWT_AUTO_GENERATE_DEV_KEYS=true.
-# Production MUST set APP_JWT_AUTO_GENERATE_DEV_KEYS=false and supply RSA PKCS#8 / X.509 PEM keys:
-APP_JWT_ISSUER=https://api.othmanechaikhi.cv
-APP_JWT_KEY_ID=auth-rsa-2026-01
+# Production MUST set APP_JWT_AUTO_GENERATE_DEV_KEYS=false, an explicit APP_JWT_ISSUER
+# (public HTTPS URL), an explicit APP_JWT_KEY_ID, and supply RSA PKCS#8 / X.509 PEM keys:
+APP_JWT_ISSUER=http://localhost:8081
+APP_JWT_KEY_ID=
 APP_JWT_ACCESS_EXP_SECONDS=900
 APP_JWT_REFRESH_EXP_SECONDS=604800
 APP_JWT_AUTO_GENERATE_DEV_KEYS=true
@@ -171,4 +173,10 @@ REDIS_HOST_PORT=6380
 KAFKA_HOST_PORT=9092
 MINIO_API_PORT=9000
 MINIO_CONSOLE_PORT=9001
+```
+
+Verify Redis connectivity with:
+
+```powershell
+docker exec -it ironbyte-redis redis-cli -a <your_REDIS_PASSWORD> ping
 ```

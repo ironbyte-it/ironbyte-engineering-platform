@@ -58,3 +58,41 @@ La revue a couvert les surfaces exposées par le gateway (`:8080`) : routage RES
 - `./mvnw test` (JDK 21 en CI) : **132 tests, 0 échec**.
 - E2E : `ApiGatewayE2ETest` (10 tests) avec vrai serveur Netty, vrai routage vers stub HTTP aval et clés RSA générées.
 - CI : `.github/workflows/api-gateway-ci.yml` — Maven `verify` + Trivy FS scan `CRITICAL,HIGH` bloquant, `permissions: contents: read`.
+
+## 6. Remédiation de l'audit statique (`fix/audit-hardening`)
+
+| ID | Sévérité | Constat | Correction | Preuves |
+| :--- | :--- | :--- | :--- | :--- |
+| GW-SEC-013 | Moyen | Les routes publiques étaient comparées par `startsWith` : `/api/v1/auth/loginAnything`, `/health/live/extra`, `/v3/api-docs/...` ou `/swagger-ui/...` contournaient la validation JWT. | Correspondance strictement exacte via `PUBLIC_EXACT_PATHS` limitée aux routes réellement publiques (`login`, `register`, `refresh`, `logout`, JWKS, probes de santé). Les routes docs ne sont plus exemptées. | `JwtValidationFilterTest` : `authPublicPrefixLookalikesRequireToken`, `healthPrefixLookalikesRequireToken`, `healthProbesArePublicButOtherActuatorEndpointsRequireToken` |
+| GW-SEC-014 | Moyen | Des valeurs de repli de production étaient codées en dur (`https://api.othmanechaikhi.cv` pour l'issuer, URLs `localhost` pour les routes/JWKS/CORS), et `ProductionSecurityValidator` ne contrôlait ni l'issuer JWT ni les URLs des six services aval. | `application-prod.yml` exige explicitement `APP_JWKS_URI`, `APP_JWT_ISSUER`, `APP_GATEWAY_ROUTE_*` et `APP_CORS_ALLOWED_ORIGINS` ; les défauts `localhost` sont réservés aux profils non-prod. `GatewayProperties.SecurityConfig` type l'issuer ; `JwtValidationFilter` échoue au démarrage si l'issuer est vide (plus de fallback silencieux). `ProductionSecurityValidator` impose un issuer HTTPS non-loopback, six routes `http(s)` absolues sans credentials/query/fragment/localhost/loopback, ainsi qu'un hôte Redis non-loopback et un mot de passe Redis explicite (`SPRING_DATA_REDIS_HOST`/`_PASSWORD`, requis par `application-prod.yml`). | `ProductionSecurityValidatorTest` (11 tests), `JwtValidationFilterTest.failsFastWhenJwtIssuerIsMissingOrBlank`, `GatewayPropertiesTest` |
+
+### Configuration production (gateway)
+
+Variables obligatoires en profil `prod` (aucun fallback) :
+
+- `APP_JWKS_URI` : URL HTTPS publique du JWKS (`auth-service`), sans credentials ni loopback.
+- `APP_JWT_ISSUER` : issuer `iss` attendu, URL HTTPS publique sans credentials ni loopback.
+- `APP_GATEWAY_ROUTE_AUTH`, `APP_GATEWAY_ROUTE_PORTFOLIO`, `APP_GATEWAY_ROUTE_BLOG`, `APP_GATEWAY_ROUTE_MEDIA`, `APP_GATEWAY_ROUTE_CONTACT`, `APP_GATEWAY_ROUTE_ANALYTICS` : URLs absolues `http(s)`, sans credentials/query/fragment et sans localhost/loopback.
+- `APP_CORS_ALLOWED_ORIGINS` : origines exactes HTTPS, sans wildcard ni chemin.
+
+### CI / chaîne d'approvisionnement
+
+- `backend-ci.yml`, `api-gateway-ci.yml`, `frontend-ci.yml` : build Docker + scan d'image Trivy (`CRITICAL,HIGH`, `ignore-unfixed`).
+- `security-scan.yml` : scan planifié hebdomadaire (`schedule`) des secrets, des dépendances backend et frontend (`npm audit --omit=dev` bloquant + Trivy FS).
+- `.github/dependabot.yml` : mises à jour hebdomadaires Maven (deux services), npm (frontend), Docker (trois images) et GitHub Actions.
+- `.github/workflows/codeql.yml` : analyse CodeQL Java/Kotlin (auth-service et api-gateway, build Maven manuel) et JavaScript/TypeScript (frontend).
+
+**Vérification locale :** `api-gateway` 139 tests, 0 échec ; `auth-service` 75 tests, 0 échec.
+
+### Remédiation `auth-service`
+
+- `application-prod.yml` exige explicitement `APP_JWT_ISSUER` et `APP_JWT_KEY_ID` (aucun domaine `.cv` ni kid par défaut), ainsi qu'un `SPRING_KAFKA_BOOTSTRAP_SERVERS` non-loopback lorsque `APP_KAFKA_ENABLED=true` (défaut) ; `app.kafka.enabled` est explicite en prod.
+- `ProductionSecurityValidator` valide l'issuer JWT (HTTPS public, sans credentials/query/fragment/loopback) et les serveurs Kafka (aucun localhost/loopback, y compris `PLAINTEXT://` et IPv6 `[::1]`).
+- `JwtKeyProvider` refuse un `key-id` vide lorsque `auto-generate-dev-keys=false`.
+- Preuves : `ProductionSecurityValidatorTest` (6 tests, dont `rejectsInvalidJwtIssuerInProduction` et `rejectsMissingOrLoopbackKafkaBootstrapServersWhenEnabled`).
+
+### Remédiation des vulnérabilités Trivy (décembre 2026)
+
+- **Backend** : passage à Spring Boot `4.2.1`, Spring Cloud `2026.0.1` (`spring-cloud-starter-gateway-server-webflux`), Springdoc `3.3.1` et `spring-boot-starter-webclient` / `spring-boot-starter-webflux-test` / `spring-boot-starter-webmvc-test`. Jackson 2 reste disponible explicitement via `spring-boot-jackson2` pour les filtres et clients existants. Les codecs Kafka sont fixés à `lz4-java 1.17.1` et `snappy-java 1.1.10.13` dans `auth-service`.
+- **Images conteneur** : `apk upgrade --no-cache` dans les trois images d'exécution ; l'image frontend supprime npm, npx, corepack et yarn, inutilisés par le bundle SSR autonome. Aucune exception `.trivyignore` n'a été ajoutée.
+- **Preuves** : `trivy fs` sur les deux services backend : 0 vulnérabilité `HIGH`/`CRITICAL` corrigeable ; image frontend : 0 vulnérabilité ; paquets OS des images backend : 0 vulnérabilité ; tests `api-gateway` 139/139 et `auth-service` 75/75.

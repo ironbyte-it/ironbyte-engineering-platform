@@ -22,6 +22,7 @@ class ClientIpResolverTest {
                 null,
                 new GatewayProperties.SecurityConfig(
                         "http://localhost:8081/api/v1/auth/.well-known/jwks.json",
+                        null,
                         new GatewayProperties.SecurityConfig.RateLimitConfig(
                                 20, 10, 30, 100, trustForwardedHeaders, trustedProxies)
                 ),
