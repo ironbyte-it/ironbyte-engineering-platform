@@ -90,3 +90,9 @@ Variables obligatoires en profil `prod` (aucun fallback) :
 - `ProductionSecurityValidator` valide l'issuer JWT (HTTPS public, sans credentials/query/fragment/loopback) et les serveurs Kafka (aucun localhost/loopback, y compris `PLAINTEXT://` et IPv6 `[::1]`).
 - `JwtKeyProvider` refuse un `key-id` vide lorsque `auto-generate-dev-keys=false`.
 - Preuves : `ProductionSecurityValidatorTest` (6 tests, dont `rejectsInvalidJwtIssuerInProduction` et `rejectsMissingOrLoopbackKafkaBootstrapServersWhenEnabled`).
+
+### Remédiation des vulnérabilités Trivy (décembre 2026)
+
+- **Backend** : passage à Spring Boot `4.2.1`, Spring Cloud `2026.0.1` (`spring-cloud-starter-gateway-server-webflux`), Springdoc `3.3.1` et `spring-boot-starter-webclient` / `spring-boot-starter-webflux-test` / `spring-boot-starter-webmvc-test`. Jackson 2 reste disponible explicitement via `spring-boot-jackson2` pour les filtres et clients existants. Les codecs Kafka sont fixés à `lz4-java 1.17.1` et `snappy-java 1.1.10.13` dans `auth-service`.
+- **Images conteneur** : `apk upgrade --no-cache` dans les trois images d'exécution ; l'image frontend supprime npm, npx, corepack et yarn, inutilisés par le bundle SSR autonome. Aucune exception `.trivyignore` n'a été ajoutée.
+- **Preuves** : `trivy fs` sur les deux services backend : 0 vulnérabilité `HIGH`/`CRITICAL` corrigeable ; image frontend : 0 vulnérabilité ; paquets OS des images backend : 0 vulnérabilité ; tests `api-gateway` 139/139 et `auth-service` 75/75.
