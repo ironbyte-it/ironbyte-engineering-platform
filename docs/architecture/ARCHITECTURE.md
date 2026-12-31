@@ -49,7 +49,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | **frontend/angular-app** | Angular 21, SSR, i18n, SCSS, Three.js | `4200` (dev) / `4000` (Docker) | Aucune | UI publique + Admin, AuthInterceptor, client GraphQL |
 | **backend/api-gateway** | Java 21, Spring Cloud Gateway, Spring for GraphQL | `8080` | Cache Redis (rate limit, cache public) | Point d'entrée unique `/api/v1/*` + `/graphql`, validation JWKS, CORS, headers sécurité, corrélation |
-| **backend/auth-service** | Java 21, Spring Boot 3.5, Flyway, RS256, Redis, Kafka | `8081` | `auth_db` (`users`, `refresh_tokens`) | Register/Login/Refresh/Logout, JWKS, RBAC admin, révocation JTI Redis, événement `auth.user.registered.v1` |
+| **backend/auth-service** | Java 21, Spring Boot 4.2, Flyway, RS256, Redis, Kafka | `8081` | `auth_db` (`users`, `refresh_tokens`) | Register/Login/Refresh/Logout, JWKS, RBAC admin, révocation JTI Redis, événement `auth.user.registered.v1` |
 | **backend/portfolio-service** | Python, FastAPI, Pydantic v2, Alembic | `8001` | `portfolio_db` | Profile, Skills, Experiences, Certifications, Values, Projects (champs `Translatable` JSONB) |
 | **backend/blog-community-service** | PHP 8.3, Laravel 11, Migrations | `8002` | `blog_db` | Articles, catégories, commentaires, réactions, forum communautaire |
 | **backend/contact-notification-service** | Java 21, Spring Boot, Flyway, Kafka | `8003` | `contact_db` | Formulaire contact, notifications email/webhooks, consumer Kafka, DLT |

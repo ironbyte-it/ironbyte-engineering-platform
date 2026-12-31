@@ -12,7 +12,7 @@ ironbyte-engineering-platform/
 │   └── angular-app/                    # Angular 21 + SSR + i18n (EN/FR) + Three.js
 ├── backend/
 │   ├── api-gateway/                    # [Lot 1] ✅ Spring Cloud Gateway + Spring for GraphQL (:8080) — 132 tests
-│   ├── auth-service/                   # [Lot 1] Java 21 / Spring Boot 3.5 + JWT RS256 + JWKS (:8081)
+│   ├── auth-service/                   # [Lot 1] Java 21 / Spring Boot 4.2 + JWT RS256 + JWKS (:8081)
 │   ├── portfolio-service/              # [Lot 2] Python / FastAPI + PostgreSQL
 │   ├── blog-community-service/         # [Lot 3] PHP / Laravel 11 + PostgreSQL + Kafka
 │   ├── contact-notification-service/   # [Lot 4] Java / Spring Boot + Kafka Consumer

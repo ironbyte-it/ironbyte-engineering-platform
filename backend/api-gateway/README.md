@@ -1,7 +1,7 @@
 # API Gateway & BFF GraphQL (`api-gateway`)
 
 > **Statut :** Implémenté & testé (Phases A–F, Lot 1) — **132/132 tests passants**  
-> **Stack :** Java 21, Spring Boot 3.5.16, Spring Cloud Gateway 2025.0.0, Spring for GraphQL, WebFlux, Redis, JWT RS256 (JJWT 0.12.6) — `:8080`
+> **Stack :** Java 21, Spring Boot 4.2.1, Spring Cloud Gateway 2026.0.1, Spring for GraphQL, WebFlux, Redis, JWT RS256 (JJWT 0.12.6) — `:8080`
 
 Point d'entrée unique de la plateforme : routage REST `/api/v1/**` vers les microservices, BFF GraphQL Schema-First sur `/graphql`, sécurité centralisée. Aucune logique métier n'est implémentée ici.
 

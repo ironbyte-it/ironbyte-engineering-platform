@@ -10,7 +10,7 @@ Le frontend Angular agrège aujourd'hui plusieurs ressources pour la page d'accu
 
 ## Décision
 
-Créer `backend/api-gateway` (Java 21, Spring Boot 3.5.16, Spring Cloud Gateway 2025.0.0 + Spring for GraphQL) sur le port `8080` comme **point d'entrée unique** :
+Créer `backend/api-gateway` (Java 21, Spring Boot 4.2.1, Spring Cloud Gateway 2026.0.1 + Spring for GraphQL) sur le port `8080` comme **point d'entrée unique** :
 
 - **REST** : routage `/api/v1/*` vers chaque microservice.
 - **GraphQL** : endpoint `/graphql`, approche Schema-First (`.graphqls`), pour les lectures agrégées et mutations typées métier.
