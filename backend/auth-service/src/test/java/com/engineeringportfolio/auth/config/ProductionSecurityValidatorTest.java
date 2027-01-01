@@ -39,6 +39,13 @@ class ProductionSecurityValidatorTest {
                 .thenReturn("StrongProdRedisPass!2026");
         when(environment.getProperty("spring.kafka.bootstrap-servers", ""))
                 .thenReturn("kafka:9092");
+        when(environment.getProperty("spring.flyway.enabled", "true")).thenReturn("true");
+        when(environment.getProperty("spring.flyway.baseline-on-migrate", "false")).thenReturn("false");
+        when(environment.getProperty("spring.jpa.hibernate.ddl-auto", "validate")).thenReturn("validate");
+        when(environment.getProperty("springdoc.api-docs.enabled", "false")).thenReturn("false");
+        when(environment.getProperty("springdoc.swagger-ui.enabled", "false")).thenReturn("false");
+        when(environment.getProperty("management.endpoint.health.show-details", "never")).thenReturn("never");
+        when(environment.getProperty("management.endpoints.web.exposure.include", "health")).thenReturn("health,info");
 
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
@@ -132,6 +139,71 @@ class ProductionSecurityValidatorTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("APP_JWT_ISSUER");
         }
+    }
+
+    @Test
+    void rejectsFlywayBaselineDisabledMigrationsAndNonValidatingDdl() {
+        AuthProperties properties = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+
+        when(environment.getProperty("spring.flyway.baseline-on-migrate", "false")).thenReturn("true");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("baseline-on-migrate");
+        when(environment.getProperty("spring.flyway.baseline-on-migrate", "false")).thenReturn("false");
+
+        when(environment.getProperty("spring.flyway.enabled", "true")).thenReturn("false");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Flyway");
+        when(environment.getProperty("spring.flyway.enabled", "true")).thenReturn("true");
+
+        when(environment.getProperty("spring.jpa.hibernate.ddl-auto", "validate")).thenReturn("update");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ddl-auto");
+        when(environment.getProperty("spring.jpa.hibernate.ddl-auto", "validate")).thenReturn("validate");
+    }
+
+    @Test
+    void rejectsSwaggerActuatorDetailsAndWildcardExposureInProduction() {
+        AuthProperties properties = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+
+        when(environment.getProperty("springdoc.api-docs.enabled", "false")).thenReturn("true");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Swagger");
+        when(environment.getProperty("springdoc.api-docs.enabled", "false")).thenReturn("false");
+
+        when(environment.getProperty("management.endpoint.health.show-details", "never")).thenReturn("always");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("show-details");
+        when(environment.getProperty("management.endpoint.health.show-details", "never")).thenReturn("never");
+
+        when(environment.getProperty("management.endpoints.web.exposure.include", "health")).thenReturn("*");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("actuator");
+        when(environment.getProperty("management.endpoints.web.exposure.include", "health")).thenReturn("health,env");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("actuator");
+        when(environment.getProperty("management.endpoints.web.exposure.include", "health")).thenReturn("health,info");
+    }
+
+    @Test
+    void rejectsNonStrictSameSiteCookieInProduction() {
+        AuthProperties lax = new AuthProperties(
+                new AuthProperties.Jwt("https://api.example", "prod-kid-1", 900, 604800,
+                        privatePem, publicPem, null, null, false),
+                new AuthProperties.Cookie("refresh_token", true, "Lax", "/api/v1/auth"),
+                new AuthProperties.Kafka(true, "auth.user.registered.v1"),
+                new AuthProperties.Cors(List.of("https://portfolio.example")),
+                new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+        );
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, lax).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("same-site");
     }
 
     @Test

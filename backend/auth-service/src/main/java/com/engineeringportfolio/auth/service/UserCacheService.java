@@ -39,8 +39,11 @@ public class UserCacheService {
         return userRepository.findById(userId)
                 .map(user -> new CachedUserState(
                         user.getId(),
+                        user.getUsername(),
+                        user.getEmail(),
                         user.isEnabled(),
-                        user.getRole()
+                        user.getRole(),
+                        user.getAvatarUrl()
                 ))
                 .orElse(null);
     }
@@ -56,7 +59,10 @@ public class UserCacheService {
 
     public record CachedUserState(
             Long id,
+            String username,
+            String email,
             boolean enabled,
-            Role role
+            Role role,
+            String avatarUrl
     ) {}
 }

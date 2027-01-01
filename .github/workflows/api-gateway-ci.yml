@@ -2,7 +2,7 @@ name: API Gateway CI
 
 on:
   push:
-    branches: [main, develop, 'feature/**', 'fix/**']
+    branches: [main, develop]
     paths:
       - 'backend/api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
@@ -11,6 +11,11 @@ on:
     paths:
       - 'backend/api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
+
+# A single run per commit/PR: feature branches are validated through pull_request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
