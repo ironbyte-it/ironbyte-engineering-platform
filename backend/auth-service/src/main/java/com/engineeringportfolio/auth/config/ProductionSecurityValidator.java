@@ -93,6 +93,9 @@ public class ProductionSecurityValidator {
             throw new IllegalStateException("Production requires APP_JWT_ISSUER.");
         }
         validateIssuerUri(jwt.issuer().trim());
+        if (isBlank(jwt.audience())) {
+            throw new IllegalStateException("Production requires APP_JWT_AUDIENCE.");
+        }
         if (isBlank(jwt.keyId())) {
             throw new IllegalStateException("Production requires APP_JWT_KEY_ID.");
         }

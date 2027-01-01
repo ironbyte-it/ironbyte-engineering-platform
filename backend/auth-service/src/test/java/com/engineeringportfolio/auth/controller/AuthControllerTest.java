@@ -38,7 +38,8 @@ class AuthControllerTest {
     @BeforeEach
     void setUp() {
         AuthProperties props = new AuthProperties(
-                new AuthProperties.Jwt("https://api.test", "kid-1", 900, 604800, null, null, null, null, true),
+                new AuthProperties.Jwt("https://api.test", "engineering-portfolio-api", "kid-1", 900, 604800,
+                        null, null, null, null, true, List.of()),
                 new AuthProperties.Cookie("refresh_token", false, "Strict", "/api/v1/auth"),
                 new AuthProperties.Kafka(false, "auth.user.registered.v1"),
                 new AuthProperties.Cors(List.of("http://localhost:4200")),

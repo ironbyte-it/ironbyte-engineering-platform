@@ -18,7 +18,10 @@ import java.security.interfaces.RSAPublicKey;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +34,7 @@ public class JwtKeyProvider {
     private final RSAPrivateKey privateKey;
     private final RSAPublicKey publicKey;
     private final String keyId;
+    private final Map<String, RSAPublicKey> verificationKeys;
 
     public JwtKeyProvider(AuthProperties properties) {
         AuthProperties.Jwt jwt = properties.jwt();
@@ -59,6 +63,53 @@ public class JwtKeyProvider {
         } else {
             throw new IllegalStateException("RSA JWT keys are required when app.jwt.auto-generate-dev-keys is false");
         }
+
+        Map<String, RSAPublicKey> keys = new LinkedHashMap<>();
+        keys.put(this.keyId, this.publicKey);
+        if (jwt != null && jwt.retiredPublicKeys() != null) {
+            for (String entry : jwt.retiredPublicKeys()) {
+                loadRetiredKey(entry, keys);
+            }
+        }
+        this.verificationKeys = Collections.unmodifiableMap(keys);
+    }
+
+    private void loadRetiredKey(String entry, Map<String, RSAPublicKey> keys) {
+        if (!hasText(entry)) {
+            return;
+        }
+        String trimmed = entry.trim();
+        int separator = trimmed.indexOf('=');
+        if (separator <= 0 || separator == trimmed.length() - 1) {
+            throw new IllegalStateException(
+                    "app.jwt.retired-public-keys entries must use the format kid=<public PEM or file path>");
+        }
+        String retiredKid = trimmed.substring(0, separator).trim();
+        String source = trimmed.substring(separator + 1).trim();
+        if (!hasText(retiredKid)) {
+            throw new IllegalStateException("Retired JWT public key entry has a blank kid");
+        }
+        if (retiredKid.equals(this.keyId) || keys.containsKey(retiredKid)) {
+            throw new IllegalStateException("Retired JWT public key kid conflicts with an existing kid: " + retiredKid);
+        }
+        String pem = resolveRetiredPem(source, retiredKid);
+        RSAPublicKey retiredKey = parsePublicKey(pem);
+        if (retiredKey.getModulus().bitLength() < MIN_RSA_BITS) {
+            throw new IllegalStateException("Retired RSA JWT key size must be at least " + MIN_RSA_BITS + " bits");
+        }
+        keys.put(retiredKid, retiredKey);
+        log.info("Loaded retired RSA verification key for JWT RS256 (kid={})", retiredKid);
+    }
+
+    private String resolveRetiredPem(String source, String retiredKid) {
+        if (source.contains("-----BEGIN PUBLIC KEY-----")) {
+            return source.replace("\\n", "\n");
+        }
+        try {
+            return Files.readString(Path.of(source));
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to read retired JWT public key for kid=" + retiredKid, ex);
+        }
     }
 
     public RSAPrivateKey getPrivateKey() {
@@ -69,20 +120,28 @@ public class JwtKeyProvider {
         return publicKey;
     }
 
+    public RSAPublicKey getPublicKey(String kid) {
+        return kid != null ? verificationKeys.get(kid) : null;
+    }
+
     public String getKeyId() {
         return keyId;
     }
 
     public Map<String, Object> getJwkSet() {
-        Map<String, Object> jwk = Map.of(
-                "kty", "RSA",
-                "use", "sig",
-                "alg", "RS256",
-                "kid", keyId,
-                "n", base64UrlUnsigned(publicKey.getModulus()),
-                "e", base64UrlUnsigned(publicKey.getPublicExponent())
-        );
-        return Map.of("keys", List.of(jwk));
+        List<Map<String, Object>> jwks = new ArrayList<>();
+        for (Map.Entry<String, RSAPublicKey> entry : verificationKeys.entrySet()) {
+            RSAPublicKey key = entry.getValue();
+            jwks.add(Map.of(
+                    "kty", "RSA",
+                    "use", "sig",
+                    "alg", "RS256",
+                    "kid", entry.getKey(),
+                    "n", base64UrlUnsigned(key.getModulus()),
+                    "e", base64UrlUnsigned(key.getPublicExponent())
+            ));
+        }
+        return Map.of("keys", List.copyOf(jwks));
     }
 
     private void validateKeyPair(RSAPrivateKey priv, RSAPublicKey pub) {
