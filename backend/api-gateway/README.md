@@ -76,6 +76,7 @@ Routes publiques (sans jeton) : `/api/v1/auth/login`, `/register`, `/refresh`, `
 | `APP_GATEWAY_ROUTE_*` | `http://localhost:808x` | URLs des services aval (voir tableau des routes). |
 | `APP_JWKS_URI` | `http://localhost:8081/api/v1/auth/.well-known/jwks.json` | Endpoint JWKS de `auth-service`. |
 | `APP_JWT_ISSUER` | `http://localhost:8081` (dev) ; **obligatoire** en prod | Issuer attendu dans les JWT (`iss`). En prod : HTTPS public explicite, sans fallback domaine. |
+| `APP_JWT_AUDIENCE` | `engineering-portfolio-api` (dev) ; **obligatoire** en prod | Audience attendue dans les JWT (`aud`), identique à `APP_JWT_AUDIENCE` de `auth-service`. En prod : valeur non vide explicite. |
 | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:4200,http://localhost:4000` | Origines exactes séparées par des virgules ; `*` interdit. |
 | `APP_RATE_LIMIT_LOGIN_PER_MINUTE` / `_REGISTER_` / `_REFRESH_` / `_DEFAULT_` | `20` / `10` / `30` / `100` | Limites par minute. |
 | `APP_RATE_LIMIT_TRUST_FORWARDED_HEADERS` | `false` | Faire confiance à `X-Forwarded-For` (proxys de confiance uniquement). |
@@ -95,10 +96,11 @@ Activer avec `SPRING_PROFILES_ACTIVE=prod`. `ProductionSecurityValidator` fait �
 - aucune origine CORS, wildcard, origine non HTTPS ou avec chemin/credentials ; longueur/format des origines vérifiés ;
 - JWKS non HTTPS, avec credentials ou pointant vers localhost/loopback ;
 - `APP_JWT_ISSUER` absent, non HTTPS ou pointant vers localhost/loopback (aucune valeur par défaut en prod) ;
+- `APP_JWT_AUDIENCE` absent ou vide (aucune valeur par défaut en prod) ;
 - `SPRING_DATA_REDIS_HOST` / `SPRING_DATA_REDIS_PASSWORD` absents, hôte localhost/loopback ou mot de passe vide ;
 - une des six URLs `APP_GATEWAY_ROUTE_*` absente, invalide, non `http(s)`, avec credentials/query/fragment ou pointant vers localhost/loopback ;
 - limite de rate limiting ≤ 0 ;
-- `application-prod.yml` exige explicitement `APP_JWKS_URI`, `APP_JWT_ISSUER`, `APP_GATEWAY_ROUTE_*` et `APP_CORS_ALLOWED_ORIGINS` (aucun fallback domaine ni localhost), force `introspection-enabled: false`, `health.show-details: never` et active l'export Prometheus.
+- `application-prod.yml` exige explicitement `APP_JWKS_URI`, `APP_JWT_ISSUER`, `APP_JWT_AUDIENCE`, `APP_GATEWAY_ROUTE_*` et `APP_CORS_ALLOWED_ORIGINS` (aucun fallback domaine ni localhost), force `introspection-enabled: false`, `health.show-details: never` et active l'export Prometheus.
 
 ## Sécurité
 

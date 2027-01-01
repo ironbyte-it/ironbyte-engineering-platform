@@ -6,45 +6,32 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import { join } from 'node:path';
+import { buildSecurityHeaders, resolveTrustProxy } from './security-headers';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
 const angularApp = new AngularNodeAppEngine();
+const securityHeaders = buildSecurityHeaders(process.env);
 
-// Do not advertise the framework, and trust the first reverse proxy (nginx / ingress)
-// so that req.protocol and req.ip are correct behind TLS termination.
+// Do not advertise the framework. Trust only the configured reverse-proxy hop count
+// (default 1 for nginx/ingress TLS termination; set TRUST_PROXY=false when direct-facing)
+// so req.protocol and req.ip cannot be spoofed through forged X-Forwarded-* headers.
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', resolveTrustProxy(process.env['TRUST_PROXY']));
 
 /**
  * Content-Security-Policy is shipped in Report-Only mode first: Angular SSR/hydration
- * and the Umami snippet need inline scripts today. Watch the browser console / a report
- * endpoint for violations, then switch the header name to `Content-Security-Policy`
- * (ideally after moving to nonce-based scripts and removing 'unsafe-inline').
+ * and the Umami snippet need inline scripts today. Override connect-src / script-src
+ * through validated CSP_CONNECT_SRC / CSP_SCRIPT_SRC environment variables (see
+ * security-headers.ts). Watch the browser console / a report endpoint for violations,
+ * then switch the header name to `Content-Security-Policy` (ideally after moving to
+ * nonce-based scripts and removing 'unsafe-inline').
  */
-const CSP_REPORT_ONLY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://cloud.umami.is",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://api.othmanechaikhi.cv https://cloud.umami.is https://api-gateway.umami.dev",
-  'frame-src https://www.youtube-nocookie.com',
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
-
 app.use((_req, res, next) => {
-  res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-  res.setHeader('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY);
+  for (const [name, value] of Object.entries(securityHeaders)) {
+    res.setHeader(name, value);
+  }
   next();
 });
 

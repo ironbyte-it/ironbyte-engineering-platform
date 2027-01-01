@@ -35,8 +35,8 @@ public record GatewayProperties(
             JwtConfig jwt,
             RateLimitConfig rateLimit
     ) {
-        /** Expected JWT issuer ({@code iss} claim). Mandatory in prod. */
-        public record JwtConfig(String issuer) {}
+        /** Expected JWT issuer ({@code iss}) and audience ({@code aud}). Audience is mandatory in prod. */
+        public record JwtConfig(String issuer, String audience) {}
 
         public record RateLimitConfig(
                 int loginPerMinute,

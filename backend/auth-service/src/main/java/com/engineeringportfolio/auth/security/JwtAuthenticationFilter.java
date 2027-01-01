@@ -4,6 +4,7 @@ import com.engineeringportfolio.auth.entity.User;
 import com.engineeringportfolio.auth.repository.UserRepository;
 import com.engineeringportfolio.auth.service.AuthMetricsService;
 import com.engineeringportfolio.auth.service.UserCacheService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -21,8 +22,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -34,19 +38,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final UserCacheService userCacheService;
     private final ObjectProvider<UserRepository> userRepositoryProvider;
     private final AuthMetricsService metrics;
+    private final ObjectMapper objectMapper;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
             TokenRevocationService tokenRevocationService,
             UserCacheService userCacheService,
             ObjectProvider<UserRepository> userRepositoryProvider,
-            AuthMetricsService metrics
+            AuthMetricsService metrics,
+            ObjectMapper objectMapper
     ) {
         this.jwtService = jwtService;
         this.tokenRevocationService = tokenRevocationService;
         this.userCacheService = userCacheService;
         this.userRepositoryProvider = userRepositoryProvider;
         this.metrics = metrics;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -136,16 +143,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     ) throws IOException {
         response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        String body = """
-                {
-                  "timestamp": "%s",
-                  "status": 503,
-                  "error": "Service Unavailable",
-                  "code": "%s",
-                  "message": "%s",
-                  "path": "%s"
-                }
-                """.formatted(Instant.now(), code, message, request.getRequestURI());
-        response.getWriter().write(body);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("timestamp", Instant.now().toString());
+        payload.put("status", HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        payload.put("error", "Service Unavailable");
+        payload.put("code", code);
+        payload.put("message", message);
+        payload.put("path", request.getRequestURI());
+        // Serialize with Jackson so request paths containing quotes/backslashes stay valid JSON.
+        objectMapper.writeValue(response.getWriter(), payload);
     }
 }

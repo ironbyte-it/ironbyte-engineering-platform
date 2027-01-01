@@ -1,8 +1,11 @@
 package com.engineeringportfolio.auth;
 
+import com.engineeringportfolio.auth.entity.RefreshToken;
 import com.engineeringportfolio.auth.entity.Role;
 import com.engineeringportfolio.auth.entity.User;
+import com.engineeringportfolio.auth.repository.RefreshTokenRepository;
 import com.engineeringportfolio.auth.repository.UserRepository;
+import com.engineeringportfolio.auth.service.RefreshTokenCleanupService;
 import com.engineeringportfolio.auth.util.TokenHashUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -55,6 +58,12 @@ class AuthSecurityIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private RefreshTokenCleanupService refreshTokenCleanupService;
 
     private Long regularUserId;
     private String adminToken;
@@ -444,5 +453,31 @@ class AuthSecurityIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(loginBody(visitorEmail, visitorPassword)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshTokenCleanupDeletesExpiredRowsAndKeepsActiveOnes() {
+        User user = userRepository.findById(regularUserId).orElseThrow();
+
+        RefreshToken expired = new RefreshToken();
+        expired.setTokenHash(UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", ""));
+        expired.setFamilyId("cleanup-family-expired");
+        expired.setUser(user);
+        expired.setExpiresAt(Instant.now().minusSeconds(60));
+        expired.setRevoked(false);
+        expired = refreshTokenRepository.save(expired);
+
+        RefreshToken active = new RefreshToken();
+        active.setTokenHash(UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", ""));
+        active.setFamilyId("cleanup-family-active");
+        active.setUser(user);
+        active.setExpiresAt(Instant.now().plusSeconds(3600));
+        active.setRevoked(false);
+        active = refreshTokenRepository.save(active);
+
+        refreshTokenCleanupService.cleanupExpiredTokens();
+
+        assertThat(refreshTokenRepository.findById(expired.getId())).isEmpty();
+        assertThat(refreshTokenRepository.findById(active.getId())).isPresent();
     }
 }

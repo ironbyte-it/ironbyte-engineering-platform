@@ -58,13 +58,15 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(properties = {
         "app.graphql.introspection-enabled=false",
         "app.graphql.cache-enabled=false",
-        "app.security.jwt.issuer=https://issuer.test"
+        "app.security.jwt.issuer=https://issuer.test",
+        "app.security.jwt.audience=engineering-portfolio-api"
 })
 @AutoConfigureWebTestClient
 @ActiveProfiles("test")
 class GraphQlBffIntegrationTest {
 
     private static final String ISSUER = "https://issuer.test";
+    private static final String AUDIENCE = "engineering-portfolio-api";
 
     private static KeyPair keyPair;
 
@@ -136,6 +138,7 @@ class GraphQlBffIntegrationTest {
                 .subject("user-99")
                 .id(UUID.randomUUID().toString())
                 .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
                 .issuedAt(Date.from(now.minus(1, ChronoUnit.MINUTES)))
                 .expiration(Date.from(now.plus(1, ChronoUnit.HOURS)))
                 .claim("role", role)
