@@ -52,6 +52,7 @@ class JwtServiceSecurityTest {
     @Test
     void acceptsValidTokenWithExpectedIssuer() {
         String token = Jwts.builder()
+                .header().keyId("test-kid").and()
                 .id(UUID.randomUUID().toString())
                 .issuer(ISSUER)
                 .subject("42")
@@ -66,6 +67,7 @@ class JwtServiceSecurityTest {
     @Test
     void rejectsTokenWithWrongIssuer() {
         String token = Jwts.builder()
+                .header().keyId("test-kid").and()
                 .id(UUID.randomUUID().toString())
                 .issuer("https://evil.example")
                 .subject("42")
@@ -78,8 +80,33 @@ class JwtServiceSecurityTest {
     }
 
     @Test
+    void rejectsTokenMissingOrWithUnexpectedKid() {
+        String missingKid = Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .issuer(ISSUER)
+                .subject("42")
+                .issuedAt(Date.from(Instant.now()))
+                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .signWith(privateKey, Jwts.SIG.RS256)
+                .compact();
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(missingKid));
+
+        String wrongKid = Jwts.builder()
+                .header().keyId("other-kid").and()
+                .id(UUID.randomUUID().toString())
+                .issuer(ISSUER)
+                .subject("42")
+                .issuedAt(Date.from(Instant.now()))
+                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .signWith(privateKey, Jwts.SIG.RS256)
+                .compact();
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(wrongKid));
+    }
+
+    @Test
     void rejectsTokenMissingJti() {
         String token = Jwts.builder()
+                .header().keyId("test-kid").and()
                 .issuer(ISSUER)
                 .subject("42")
                 .issuedAt(Date.from(Instant.now()))
@@ -93,6 +120,7 @@ class JwtServiceSecurityTest {
     @Test
     void rejectsExpiredToken() {
         String token = Jwts.builder()
+                .header().keyId("test-kid").and()
                 .id(UUID.randomUUID().toString())
                 .issuer(ISSUER)
                 .subject("42")
@@ -107,6 +135,7 @@ class JwtServiceSecurityTest {
     @Test
     void rejectsNonRs256Algorithm() {
         String token = Jwts.builder()
+                .header().keyId("test-kid").and()
                 .id(UUID.randomUUID().toString())
                 .issuer(ISSUER)
                 .subject("42")

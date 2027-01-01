@@ -36,13 +36,20 @@ public class RateLimitService {
 
     public boolean tryConsume(String key, int limit, Duration window) {
         if (limit <= 0) {
-            return true;
+            // Fail closed: a non-positive limit is an invalid configuration, never "disabled".
+            throw new IllegalArgumentException("Rate limit must be positive");
+        }
+        if (window == null || window.isZero() || window.isNegative()) {
+            throw new IllegalArgumentException("Rate limit window must be positive");
         }
         StringRedisTemplate redis = redisTemplateProvider.getIfAvailable();
         if (redis != null) {
             try {
                 Long count = redis.execute(INCR_SCRIPT, List.of(key), String.valueOf(window.getSeconds()));
-                return count == null || count <= limit;
+                if (count == null) {
+                    throw new IllegalStateException("Redis rate limit script returned no result");
+                }
+                return count <= limit;
             } catch (Exception ex) {
                 if (!allowLocalFallback) {
                     log.error("Redis unavailable while checking rate limit key={} in strict mode", key, ex);

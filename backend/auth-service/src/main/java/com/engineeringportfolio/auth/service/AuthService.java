@@ -1,6 +1,7 @@
 package com.engineeringportfolio.auth.service;
 
 import com.engineeringportfolio.auth.config.AuthProperties;
+import com.engineeringportfolio.auth.config.RateLimitProperties;
 import com.engineeringportfolio.auth.dto.AuthResponse;
 import com.engineeringportfolio.auth.dto.LoginRequest;
 import com.engineeringportfolio.auth.dto.RegisterRequest;
@@ -25,8 +26,6 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -51,8 +50,8 @@ public class AuthService {
     private final TokenRevocationService tokenRevocationService;
     private final AuthEventPublisher eventPublisher;
     private final AuthProperties properties;
-    private final ObjectProvider<RateLimitService> rateLimitServiceProvider;
-    private final Environment environment;
+    private final RateLimitProperties rateLimitProperties;
+    private final RateLimitService rateLimitService;
     private final AuthMetricsService metrics;
     private final UserCacheService userCacheService;
     private final String dummyPasswordHash;
@@ -65,8 +64,8 @@ public class AuthService {
             TokenRevocationService tokenRevocationService,
             AuthEventPublisher eventPublisher,
             AuthProperties properties,
-            ObjectProvider<RateLimitService> rateLimitServiceProvider,
-            Environment environment,
+            RateLimitProperties rateLimitProperties,
+            RateLimitService rateLimitService,
             AuthMetricsService metrics,
             UserCacheService userCacheService
     ) {
@@ -77,8 +76,8 @@ public class AuthService {
         this.tokenRevocationService = tokenRevocationService;
         this.eventPublisher = eventPublisher;
         this.properties = properties;
-        this.rateLimitServiceProvider = rateLimitServiceProvider;
-        this.environment = environment;
+        this.rateLimitProperties = rateLimitProperties;
+        this.rateLimitService = rateLimitService;
         this.metrics = metrics;
         this.userCacheService = userCacheService;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -92,7 +91,7 @@ public class AuthService {
             String normalizedEmail = request.email().trim().toLowerCase();
             String cleanUsername = request.username().trim();
 
-            if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            if (userRepository.existsByEmail(normalizedEmail)) {
                 throw new EmailAlreadyExistsException(normalizedEmail);
             }
 
@@ -105,7 +104,7 @@ public class AuthService {
 
             User saved = userRepository.save(user);
             eventPublisher.publishUserRegistered(saved);
-            log.info("Registered new user id={} email={}", saved.getId(), saved.getEmail());
+            log.info("Registered new user id={}", saved.getId());
             success = true;
 
             return issueSession(saved, UUID.randomUUID().toString());
@@ -122,7 +121,7 @@ public class AuthService {
             String normalizedEmail = request.email().trim().toLowerCase();
             enforceAccountLoginRateLimit(normalizedEmail);
 
-            User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+            User user = userRepository.findByEmail(normalizedEmail).orElse(null);
 
             if (user == null) {
                 // Execute constant-cost BCrypt verification to mitigate user-enumeration timing side channels.
@@ -130,7 +129,10 @@ public class AuthService {
                 throw new InvalidCredentialsException();
             }
 
-            if (!user.isEnabled() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            // Always run BCrypt, even for disabled accounts, so unknown / disabled / wrong-password
+            // paths have comparable cost and do not leak account existence or status.
+            boolean passwordMatches = passwordEncoder.matches(request.password(), user.getPasswordHash());
+            if (!user.isEnabled() || !passwordMatches) {
                 throw new InvalidCredentialsException();
             }
 
@@ -143,21 +145,7 @@ public class AuthService {
     }
 
     private void enforceAccountLoginRateLimit(String normalizedEmail) {
-        RateLimitService rateLimitService = rateLimitServiceProvider.getIfAvailable();
-        if (rateLimitService == null) {
-            return;
-        }
-        String rawLimit = environment.getProperty("app.rate-limit.login-account-per-15-minutes", "10");
-        int accountLimit;
-        try {
-            accountLimit = Integer.parseInt(rawLimit);
-        } catch (Exception ex) {
-            accountLimit = 10;
-        }
-        if (accountLimit <= 0) {
-            return;
-        }
-
+        int accountLimit = rateLimitProperties.loginAccountPer15Minutes();
         String accountHash = TokenHashUtils.sha256Hex(normalizedEmail);
         String accountKey = "auth:rl:login:account:" + accountHash;
         try {
@@ -167,7 +155,7 @@ public class AuthService {
                 throw new TooManyRequestsException("Too many login attempts for this account. Try again later.");
             }
         } catch (RateLimitStoreUnavailableException ex) {
-            log.error("Rate limit store unavailable during account login check", ex);
+            log.error("Rate limit store unavailable during account login check");
             throw ex;
         }
     }
@@ -233,9 +221,17 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public UserDto getCurrentUser(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        return UserDto.fromEntity(user);
+        UserCacheService.CachedUserState cached = userCacheService.getUserState(userId);
+        if (cached == null) {
+            throw new ResourceNotFoundException("User not found");
+        }
+        return new UserDto(
+                cached.id(),
+                cached.username(),
+                cached.email(),
+                cached.role().getClientValue(),
+                cached.avatarUrl()
+        );
     }
 
     @Transactional(readOnly = true)

@@ -48,7 +48,7 @@ public class AdminBootstrapInitializer implements ApplicationRunner {
             log.warn("Bootstrap admin enabled but APP_BOOTSTRAP_ADMIN_EMAIL is empty; skipping.");
             return;
         }
-        if (userRepository.existsByEmailIgnoreCase(admin.email().trim().toLowerCase())) {
+        if (userRepository.existsByEmail(admin.email().trim().toLowerCase())) {
             return;
         }
 
@@ -69,7 +69,7 @@ public class AdminBootstrapInitializer implements ApplicationRunner {
         user.setRole(Role.ADMIN);
         user.setEnabled(true);
         userRepository.save(user);
-        log.info("Bootstrap admin created email={}", user.getEmail());
+        log.info("Bootstrap admin created");
     }
 
     private String generateRandomPassword() {

@@ -26,7 +26,9 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
-    baseline-on-migrate: true
+    # Never baseline an existing schema implicitly: an unmanaged/legacy schema must be
+    # reconciled explicitly before Flyway is allowed to manage it.
+    baseline-on-migrate: false
     locations: classpath:db/migration
   data:
     redis:

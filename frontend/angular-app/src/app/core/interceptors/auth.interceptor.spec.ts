@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { Observable, firstValueFrom, of } from 'rxjs';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from '../../data-access/auth.service';
 import { environment } from '../../../environments/environment';
@@ -99,6 +99,76 @@ describe('authInterceptor', () => {
     const err = await promise;
     expect(err.status).toBe(401);
     expect(refreshSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not attach Authorization or CSRF headers to external origins or auth lifecycle URLs', async () => {
+    vi.spyOn(authService, 'getAccessToken').mockReturnValue('access-token-123');
+
+    const externalPromise = firstValueFrom(
+      http.post('https://evil.example/api/v1/auth/refresh', {})
+    ).catch(err => err);
+    const externalReq = httpMock.expectOne('https://evil.example/api/v1/auth/refresh');
+    expect(externalReq.request.headers.has('Authorization')).toBe(false);
+    expect(externalReq.request.headers.has('X-CSRF-Token')).toBe(false);
+    expect(externalReq.request.withCredentials).toBe(false);
+    externalReq.flush({}, { status: 200, statusText: 'OK' });
+    await externalPromise;
+
+    const loginPromise = firstValueFrom(
+      http.post(`${environment.authApiUrl}/auth/login`, { email: 'a@b.com', password: 'x' })
+    );
+    const loginReq = httpMock.expectOne(`${environment.authApiUrl}/auth/login`);
+    expect(loginReq.request.headers.has('Authorization')).toBe(false);
+    expect(loginReq.request.headers.has('X-CSRF-Token')).toBe(false);
+    loginReq.flush({ user: { id: 1, username: 'U', email: 'a@b.com', role: 'user' }, accessToken: 't' });
+    await loginPromise;
+  });
+
+  it('clears the session and redirects admin routes when refresh fails', async () => {
+    vi.spyOn(authService, 'getAccessToken').mockReturnValue('expired-token');
+    vi.spyOn(authService, 'refreshAccessToken').mockReturnValue(
+      new Observable<string>(subscriber => {
+        subscriber.error(new Error('refresh failed'));
+      })
+    );
+    const clearSpy = vi.spyOn(authService, 'clearLocalSession');
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/admin/profile');
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const promise = firstValueFrom(
+      http.get(`${environment.apiGatewayUrl}/projects`)
+    ).catch(err => err);
+
+    const req = httpMock.expectOne(`${environment.apiGatewayUrl}/projects`);
+    req.flush({ message: 'Expired' }, { status: 401, statusText: 'Unauthorized' });
+
+    const err = await promise;
+    expect((err as Error).message).toBe('refresh failed');
+    expect(clearSpy).toHaveBeenCalled();
+    expect(navSpy).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('does not start a second refresh when the retried request also returns 401', async () => {
+    let currentToken = 'expired-token';
+    vi.spyOn(authService, 'getAccessToken').mockImplementation(() => currentToken);
+    const refreshSpy = vi.spyOn(authService, 'refreshAccessToken').mockImplementation(() => {
+      currentToken = 'fresh-token';
+      return of('fresh-token');
+    });
+
+    const promise = firstValueFrom(
+      http.get(`${environment.apiGatewayUrl}/projects`)
+    ).catch(err => err);
+
+    const firstReq = httpMock.expectOne(`${environment.apiGatewayUrl}/projects`);
+    firstReq.flush({}, { status: 401, statusText: 'Unauthorized' });
+    const retryReq = httpMock.expectOne(`${environment.apiGatewayUrl}/projects`);
+    expect(retryReq.request.headers.get('Authorization')).toBe('Bearer fresh-token');
+    retryReq.flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    const err = await promise;
+    expect(err.status).toBe(401);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
   });
 
   it('does not trigger refresh on 403 Forbidden and redirects admin routes home', async () => {

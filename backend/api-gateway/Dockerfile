@@ -11,4 +11,9 @@ COPY target/api-gateway-0.0.1-SNAPSHOT.jar app.jar
 
 USER spring:spring
 
+EXPOSE 8080
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=5 \
+  CMD wget -qO- http://localhost:8080/health/live >/dev/null 2>&1 || exit 1
+
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

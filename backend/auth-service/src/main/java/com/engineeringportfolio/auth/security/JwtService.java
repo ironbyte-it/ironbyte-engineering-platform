@@ -56,6 +56,10 @@ public class JwtService {
         if (!REQUIRED_ALGORITHM.equals(alg)) {
             throw new JwtException("Unsupported JWT algorithm: " + alg);
         }
+        String kid = jws.getHeader().getKeyId();
+        if (kid == null || kid.isBlank() || !kid.equals(keyProvider.getKeyId())) {
+            throw new JwtException("Unexpected or missing JWT kid");
+        }
 
         Claims claims = jws.getPayload();
         if (claims.getId() == null || claims.getId().isBlank()
