@@ -6,7 +6,7 @@ COPY src ./src
 
 RUN mvn -B package -DskipTests
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 
 RUN apk upgrade --no-cache \
     && addgroup -S ironbyte && adduser -S -G ironbyte ironbyte
