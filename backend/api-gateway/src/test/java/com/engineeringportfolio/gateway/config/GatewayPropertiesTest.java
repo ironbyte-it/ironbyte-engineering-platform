@@ -25,7 +25,8 @@ class GatewayPropertiesTest {
                 ),
                 new GatewayProperties.SecurityConfig(
                         "https://auth-service.example.test/api/v1/auth/.well-known/jwks.json",
-                        new GatewayProperties.SecurityConfig.JwtConfig("https://issuer.example.test"),
+                        new GatewayProperties.SecurityConfig.JwtConfig(
+                                "https://issuer.example.test", "engineering-portfolio-api"),
                         new GatewayProperties.SecurityConfig.RateLimitConfig(20, 10, 30, 100, false, List.of("127.0.0.1", "::1"))
                 ),
                 new GatewayProperties.CorsConfig(List.of("https://portfolio.example.test")),
@@ -42,6 +43,7 @@ class GatewayPropertiesTest {
 
         assertThat(props.security().jwksUri()).startsWith("https://");
         assertThat(props.security().jwt().issuer()).isEqualTo("https://issuer.example.test");
+        assertThat(props.security().jwt().audience()).isEqualTo("engineering-portfolio-api");
         assertThat(props.security().rateLimit().loginPerMinute()).isEqualTo(20);
         assertThat(props.security().rateLimit().registerPerMinute()).isEqualTo(10);
         assertThat(props.security().rateLimit().refreshPerMinute()).isEqualTo(30);

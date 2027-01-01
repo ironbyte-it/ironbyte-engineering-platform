@@ -33,6 +33,8 @@ public class ProductionSecurityValidator {
             "changeme"
     );
 
+    private static final Set<String> ALLOWED_PROD_ACTUATOR_ENDPOINTS = Set.of("health", "info");
+
     private final Environment environment;
     private final AuthProperties authProperties;
 
@@ -91,6 +93,9 @@ public class ProductionSecurityValidator {
             throw new IllegalStateException("Production requires APP_JWT_ISSUER.");
         }
         validateIssuerUri(jwt.issuer().trim());
+        if (isBlank(jwt.audience())) {
+            throw new IllegalStateException("Production requires APP_JWT_AUDIENCE.");
+        }
         if (isBlank(jwt.keyId())) {
             throw new IllegalStateException("Production requires APP_JWT_KEY_ID.");
         }
@@ -114,6 +119,9 @@ public class ProductionSecurityValidator {
         if (cookie == null || !cookie.secure()) {
             throw new IllegalStateException("Production requires app.cookie.secure=true.");
         }
+        if (isBlank(cookie.name()) || !"Strict".equalsIgnoreCase(cookie.sameSite())) {
+            throw new IllegalStateException("Production requires app.cookie.same-site=Strict and a non-blank name.");
+        }
 
         AuthProperties.Cors cors = authProperties.cors();
         List<String> origins = cors != null ? cors.allowedOrigins() : List.of();
@@ -130,6 +138,41 @@ public class ProductionSecurityValidator {
 
         if (authProperties.bootstrapAdmin() != null && authProperties.bootstrapAdmin().enabled()) {
             throw new IllegalStateException("Production must not enable bootstrap-admin with static config credentials.");
+        }
+
+        validateSchemaAndApiSurface();
+    }
+
+    private void validateSchemaAndApiSurface() {
+        if (!"true".equalsIgnoreCase(environment.getProperty("spring.flyway.enabled", "true"))) {
+            throw new IllegalStateException("Production requires Flyway migrations to be enabled.");
+        }
+        if ("true".equalsIgnoreCase(environment.getProperty("spring.flyway.baseline-on-migrate", "false"))) {
+            throw new IllegalStateException("Production must disable spring.flyway.baseline-on-migrate.");
+        }
+        String ddlAuto = environment.getProperty("spring.jpa.hibernate.ddl-auto", "validate");
+        if (!"validate".equalsIgnoreCase(ddlAuto)) {
+            throw new IllegalStateException("Production requires spring.jpa.hibernate.ddl-auto=validate.");
+        }
+        String apiDocsEnabled = environment.getProperty("springdoc.api-docs.enabled", "false");
+        String swaggerUiEnabled = environment.getProperty("springdoc.swagger-ui.enabled", "false");
+        if (!"false".equalsIgnoreCase(apiDocsEnabled) || !"false".equalsIgnoreCase(swaggerUiEnabled)) {
+            throw new IllegalStateException("Production must disable Swagger/OpenAPI documentation.");
+        }
+        String showDetails = environment.getProperty("management.endpoint.health.show-details", "never");
+        if (!"never".equalsIgnoreCase(showDetails)) {
+            throw new IllegalStateException("Production requires management.endpoint.health.show-details=never.");
+        }
+        String exposure = environment.getProperty("management.endpoints.web.exposure.include", "health");
+        if (isBlank(exposure)) {
+            throw new IllegalStateException("Production requires explicit management.endpoints.web.exposure.include.");
+        }
+        for (String rawEndpoint : exposure.split(",")) {
+            String endpoint = rawEndpoint.trim().toLowerCase(Locale.ROOT);
+            if (endpoint.isEmpty() || "*".equals(endpoint) || !ALLOWED_PROD_ACTUATOR_ENDPOINTS.contains(endpoint)) {
+                throw new IllegalStateException(
+                        "Production actuator exposure must be limited to health,info (invalid: " + rawEndpoint + ").");
+            }
         }
     }
 

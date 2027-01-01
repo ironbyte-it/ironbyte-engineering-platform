@@ -67,11 +67,11 @@ public class SecurityConfig {
     @Bean
     public AuthRateLimitFilter authRateLimitFilter(
             RateLimitService rateLimitService,
-            Environment environment,
+            RateLimitProperties rateLimitProperties,
             ObjectMapper objectMapper,
             AuthMetricsService metrics
     ) {
-        return new AuthRateLimitFilter(rateLimitService, environment, objectMapper, metrics);
+        return new AuthRateLimitFilter(rateLimitService, rateLimitProperties, objectMapper, metrics);
     }
 
     @Bean

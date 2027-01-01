@@ -2,6 +2,7 @@ package com.engineeringportfolio.gateway.security.filter;
 
 import com.engineeringportfolio.gateway.config.GatewayProperties;
 import com.engineeringportfolio.gateway.security.client.JwksClient;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.BeforeAll;
@@ -15,6 +16,7 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
+import java.net.URI;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
@@ -34,6 +36,7 @@ import static org.mockito.Mockito.when;
 class JwtValidationFilterTest {
 
     private static final String ISSUER = "https://issuer.test";
+    private static final String AUDIENCE = "engineering-portfolio-api";
     private static final String KID = "kid-1";
 
     private static KeyPair keyPair;
@@ -55,7 +58,7 @@ class JwtValidationFilterTest {
                 null,
                 new GatewayProperties.SecurityConfig(
                         "https://auth.example.test/api/v1/auth/.well-known/jwks.json",
-                        new GatewayProperties.SecurityConfig.JwtConfig(issuer),
+                        new GatewayProperties.SecurityConfig.JwtConfig(issuer, AUDIENCE),
                         new GatewayProperties.SecurityConfig.RateLimitConfig(
                                 20, 10, 30, 100, false, List.of("127.0.0.1", "::1"))
                 ),
@@ -81,14 +84,22 @@ class JwtValidationFilterTest {
     }
 
     private static String token(PrivateKey key, String role, Instant issuedAt, Instant expiresAt) {
-        return Jwts.builder()
+        return token(key, role, issuedAt, expiresAt, AUDIENCE);
+    }
+
+    private static String token(PrivateKey key, String role, Instant issuedAt, Instant expiresAt, String audience) {
+        var builder = Jwts.builder()
                 .header().keyId(KID).and()
                 .subject("user-42")
                 .id(UUID.randomUUID().toString())
                 .issuer(ISSUER)
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(expiresAt))
-                .claim("role", role)
+                .claim("role", role);
+        if (audience != null) {
+            builder.audience().add(audience).and();
+        }
+        return builder
                 .signWith(key, Jwts.SIG.RS256)
                 .compact();
     }
@@ -176,6 +187,58 @@ class JwtValidationFilterTest {
         assertThat(called).isFalse();
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(exchange.getResponse().getBodyAsString().block()).contains("TOKEN_EXPIRED");
+    }
+
+    @Test
+    void tokenWithMissingAudienceIsRejectedWith401() {
+        Instant now = Instant.now();
+        String missingAudience = token(keyPair.getPrivate(), "admin",
+                now.minus(1, ChronoUnit.MINUTES), now.plus(1, ChronoUnit.HOURS), null);
+        when(jwksClient.getPublicKey(KID)).thenReturn(Mono.just(keyPair.getPublic()));
+        MockServerWebExchange exchange = exchange(HttpMethod.POST, "/graphql", "Bearer " + missingAudience);
+        AtomicBoolean called = new AtomicBoolean();
+
+        run(exchange, called).block();
+
+        assertThat(called).isFalse();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(exchange.getResponse().getBodyAsString().block()).contains("INVALID_TOKEN");
+    }
+
+    @Test
+    void tokenWithWrongAudienceIsRejectedWith401() {
+        Instant now = Instant.now();
+        String wrongAudience = token(keyPair.getPrivate(), "admin",
+                now.minus(1, ChronoUnit.MINUTES), now.plus(1, ChronoUnit.HOURS), "another-service");
+        when(jwksClient.getPublicKey(KID)).thenReturn(Mono.just(keyPair.getPublic()));
+        MockServerWebExchange exchange = exchange(HttpMethod.POST, "/graphql", "Bearer " + wrongAudience);
+        AtomicBoolean called = new AtomicBoolean();
+
+        run(exchange, called).block();
+
+        assertThat(called).isFalse();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(exchange.getResponse().getBodyAsString().block()).contains("INVALID_TOKEN");
+    }
+
+    @Test
+    void rejectionBodyIsValidJsonWithQuotedQueryParameters() throws Exception {
+        // Build from a pre-encoded URI so MockServerHttpRequest does not double-encode the query.
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.method(HttpMethod.GET,
+                        URI.create("/api/v1/projects?search=%22quoted%5Cvalue")).build());
+        AtomicBoolean called = new AtomicBoolean();
+
+        run(exchange, called).block();
+
+        assertThat(called).isFalse();
+        String raw = exchange.getResponse().getBodyAsString().block();
+        JsonNode body = new ObjectMapper().readTree(raw);
+        assertThat(body.path("status").asInt()).isEqualTo(401);
+        assertThat(body.path("code").asText()).isEqualTo("MISSING_TOKEN");
+        assertThat(body.path("path").asText())
+                .isEqualTo(exchange.getRequest().getURI().toString())
+                .contains("search=%22quoted%5Cvalue");
     }
 
     @Test
@@ -337,7 +400,7 @@ class JwtValidationFilterTest {
     }
 
     @Test
-    void invalidSignatureErrorDoesNotLeakInternalExceptionMessage() {
+    void invalidSignatureErrorDoesNotLeakInternalExceptionMessage() throws Exception {
         String forged = token(otherKeyPair.getPrivate(), "admin",
                 Instant.now().minus(1, ChronoUnit.MINUTES), Instant.now().plus(1, ChronoUnit.HOURS));
         when(jwksClient.getPublicKey(KID)).thenReturn(Mono.just(keyPair.getPublic()));
@@ -348,9 +411,11 @@ class JwtValidationFilterTest {
 
         assertThat(called).isFalse();
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        String body = exchange.getResponse().getBodyAsString().block();
-        assertThat(body).contains("INVALID_TOKEN").contains("\"message\": \"Token invalide\"");
-        assertThat(body).doesNotContain("signature").doesNotContain("JWT").doesNotContain("Exception");
+        String raw = exchange.getResponse().getBodyAsString().block();
+        JsonNode body = new ObjectMapper().readTree(raw);
+        assertThat(body.path("code").asText()).isEqualTo("INVALID_TOKEN");
+        assertThat(body.path("message").asText()).isEqualTo("Token invalide");
+        assertThat(raw).doesNotContain("signature").doesNotContain("JWT").doesNotContain("Exception");
     }
 
     @Test

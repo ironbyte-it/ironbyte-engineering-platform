@@ -1,6 +1,7 @@
 package com.engineeringportfolio.auth.security;
 
 import com.engineeringportfolio.auth.config.AuthProperties;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -22,6 +24,7 @@ import static org.mockito.Mockito.when;
 class JwtServiceSecurityTest {
 
     private static final String ISSUER = "https://api.test.local";
+    private static final String AUDIENCE = "engineering-portfolio-api";
 
     private RSAPrivateKey privateKey;
     private RSAPublicKey publicKey;
@@ -44,43 +47,91 @@ class JwtServiceSecurityTest {
         AuthProperties.Jwt jwt = mock(AuthProperties.Jwt.class);
         when(properties.jwt()).thenReturn(jwt);
         when(jwt.issuer()).thenReturn(ISSUER);
+        when(jwt.audience()).thenReturn(AUDIENCE);
         when(jwt.accessTokenExpirationSeconds()).thenReturn(900L);
 
         jwtService = new JwtService(keyProvider, properties);
     }
 
-    @Test
-    void acceptsValidTokenWithExpectedIssuer() {
-        String token = Jwts.builder()
+    private String token(String audience, String issuer, String alg) {
+        var builder = Jwts.builder()
+                .header().keyId("test-kid").and()
                 .id(UUID.randomUUID().toString())
-                .issuer(ISSUER)
+                .issuer(issuer)
                 .subject("42")
                 .issuedAt(Date.from(Instant.now()))
-                .expiration(Date.from(Instant.now().plusSeconds(300)))
-                .signWith(privateKey, Jwts.SIG.RS256)
+                .expiration(Date.from(Instant.now().plusSeconds(300)));
+        if (audience != null) {
+            builder.audience().add(audience).and();
+        }
+        return builder
+                .signWith(privateKey, "RS512".equals(alg) ? Jwts.SIG.RS512 : Jwts.SIG.RS256)
                 .compact();
+    }
 
-        assertNotNull(jwtService.parseAndValidate(token));
+    @Test
+    void acceptsValidTokenWithExpectedIssuerAndAudience() {
+        String token = token(AUDIENCE, ISSUER, "RS256");
+
+        Claims claims = jwtService.parseAndValidate(token);
+
+        assertNotNull(claims);
+        assertEquals(java.util.Set.of(AUDIENCE), claims.getAudience());
     }
 
     @Test
     void rejectsTokenWithWrongIssuer() {
-        String token = Jwts.builder()
-                .id(UUID.randomUUID().toString())
-                .issuer("https://evil.example")
-                .subject("42")
-                .issuedAt(Date.from(Instant.now()))
-                .expiration(Date.from(Instant.now().plusSeconds(300)))
-                .signWith(privateKey, Jwts.SIG.RS256)
-                .compact();
+        String token = token(AUDIENCE, "https://evil.example", "RS256");
 
         assertThrows(JwtException.class, () -> jwtService.parseAndValidate(token));
     }
 
     @Test
+    void rejectsTokenWithMissingAudience() {
+        String token = token(null, ISSUER, "RS256");
+
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(token));
+    }
+
+    @Test
+    void rejectsTokenWithWrongAudience() {
+        String token = token("another-service", ISSUER, "RS256");
+
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(token));
+    }
+
+    @Test
+    void rejectsTokenMissingOrWithUnexpectedKid() {
+        String missingKid = Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
+                .subject("42")
+                .issuedAt(Date.from(Instant.now()))
+                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .signWith(privateKey, Jwts.SIG.RS256)
+                .compact();
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(missingKid));
+
+        String wrongKid = Jwts.builder()
+                .header().keyId("other-kid").and()
+                .id(UUID.randomUUID().toString())
+                .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
+                .subject("42")
+                .issuedAt(Date.from(Instant.now()))
+                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .signWith(privateKey, Jwts.SIG.RS256)
+                .compact();
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(wrongKid));
+    }
+
+    @Test
     void rejectsTokenMissingJti() {
         String token = Jwts.builder()
+                .header().keyId("test-kid").and()
                 .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
                 .subject("42")
                 .issuedAt(Date.from(Instant.now()))
                 .expiration(Date.from(Instant.now().plusSeconds(300)))
@@ -93,8 +144,10 @@ class JwtServiceSecurityTest {
     @Test
     void rejectsExpiredToken() {
         String token = Jwts.builder()
+                .header().keyId("test-kid").and()
                 .id(UUID.randomUUID().toString())
                 .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
                 .subject("42")
                 .issuedAt(Date.from(Instant.now().minusSeconds(3600)))
                 .expiration(Date.from(Instant.now().minusSeconds(60)))
@@ -106,14 +159,7 @@ class JwtServiceSecurityTest {
 
     @Test
     void rejectsNonRs256Algorithm() {
-        String token = Jwts.builder()
-                .id(UUID.randomUUID().toString())
-                .issuer(ISSUER)
-                .subject("42")
-                .issuedAt(Date.from(Instant.now()))
-                .expiration(Date.from(Instant.now().plusSeconds(300)))
-                .signWith(privateKey, Jwts.SIG.RS512)
-                .compact();
+        String token = token(AUDIENCE, ISSUER, "RS512");
 
         assertThrows(JwtException.class, () -> jwtService.parseAndValidate(token));
     }

@@ -7,6 +7,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
   h2:
     console:
       enabled: false
@@ -20,6 +23,10 @@ spring:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:}
 
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
   endpoint:
     health:
       show-details: never
@@ -36,6 +43,7 @@ app:
   jwt:
     # Obligatoires en prod : aucun fallback de domaine ou de kid n'est fourni.
     issuer: ${APP_JWT_ISSUER:}
+    audience: ${APP_JWT_AUDIENCE:}
     key-id: ${APP_JWT_KEY_ID:}
     access-token-expiration-seconds: ${APP_JWT_ACCESS_EXP_SECONDS:900}
     refresh-token-expiration-seconds: ${APP_JWT_REFRESH_EXP_SECONDS:604800}

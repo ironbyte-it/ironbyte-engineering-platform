@@ -39,7 +39,7 @@ class ProductionSecurityValidatorTest {
                                                             GatewayProperties.SecurityConfig.RateLimitConfig rateLimit) {
         return new GatewayProperties.SecurityConfig(
                 jwksUri,
-                new GatewayProperties.SecurityConfig.JwtConfig(issuer),
+                new GatewayProperties.SecurityConfig.JwtConfig(issuer, "engineering-portfolio-api"),
                 rateLimit
         );
     }
@@ -183,6 +183,18 @@ class ProductionSecurityValidatorTest {
         assertRejected(props(validGraphql(), validCors(),
                 security(validSecurity().jwksUri(), "https://user:pass@issuer.example.com", validSecurity().rateLimit())),
                 "app.security.jwt.issuer");
+    }
+
+    @Test
+    void prodRejectsMissingJwtAudience() {
+        for (String audience : new String[] { null, "", "   " }) {
+            GatewayProperties invalid = props(validGraphql(), validCors(),
+                    new GatewayProperties.SecurityConfig(
+                            validSecurity().jwksUri(),
+                            new GatewayProperties.SecurityConfig.JwtConfig("https://issuer.example.com", audience),
+                            validSecurity().rateLimit()));
+            assertRejected(invalid, "app.security.jwt.audience");
+        }
     }
 
     @Test

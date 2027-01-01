@@ -38,7 +38,8 @@ class AuthControllerTest {
     @BeforeEach
     void setUp() {
         AuthProperties props = new AuthProperties(
-                new AuthProperties.Jwt("https://api.test", "kid-1", 900, 604800, null, null, null, null, true),
+                new AuthProperties.Jwt("https://api.test", "engineering-portfolio-api", "kid-1", 900, 604800,
+                        null, null, null, null, true, List.of()),
                 new AuthProperties.Cookie("refresh_token", false, "Strict", "/api/v1/auth"),
                 new AuthProperties.Kafka(false, "auth.user.registered.v1"),
                 new AuthProperties.Cors(List.of("http://localhost:4200")),
@@ -63,6 +64,9 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("refresh_token=opaque-refresh")))
                 .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("HttpOnly")))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("SameSite=Strict")))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.containsString("Path=/api/v1/auth")))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("jwt.token.value"))))
                 .andExpect(jsonPath("$.user.role").value("admin"))
                 .andExpect(jsonPath("$.accessToken").value("jwt.token.value"))
                 .andExpect(jsonPath("$.token").value("jwt.token.value"));

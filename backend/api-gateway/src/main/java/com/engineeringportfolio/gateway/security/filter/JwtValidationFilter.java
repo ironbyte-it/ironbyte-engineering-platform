@@ -2,6 +2,7 @@ package com.engineeringportfolio.gateway.security.filter;
 
 import com.engineeringportfolio.gateway.config.GatewayProperties;
 import com.engineeringportfolio.gateway.security.client.JwksClient;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -20,9 +21,11 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
 import java.security.PublicKey;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -56,7 +59,7 @@ public class JwtValidationFilter implements WebFilter, Ordered {
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String REQUIRED_ALGORITHM = "RS256";
 
-    private static final Set<String> REQUIRED_CLAIMS = Set.of("jti", "sub", "exp", "iat", "iss");
+    private static final Set<String> REQUIRED_CLAIMS = Set.of("jti", "sub", "exp", "iat", "iss", "aud");
 
     /**
      * Routes publiques intentionnellement accessibles sans jeton.
@@ -82,21 +85,29 @@ public class JwtValidationFilter implements WebFilter, Ordered {
     private final JwksClient jwksClient;
     private final ObjectMapper objectMapper;
     private final String issuer;
+    private final String audience;
 
     public JwtValidationFilter(JwksClient jwksClient,
                                ObjectMapper objectMapper,
                                GatewayProperties properties) {
         this.jwksClient = jwksClient;
         this.objectMapper = objectMapper;
-        String configuredIssuer = properties != null
+        GatewayProperties.SecurityConfig.JwtConfig jwt = properties != null
                 && properties.security() != null
-                && properties.security().jwt() != null
-                ? properties.security().jwt().issuer()
+                ? properties.security().jwt()
                 : null;
+        String configuredIssuer = jwt != null ? jwt.issuer() : null;
         if (configuredIssuer == null || configuredIssuer.isBlank()) {
             throw new IllegalStateException("app.security.jwt.issuer is required");
         }
         this.issuer = configuredIssuer.trim();
+        String configuredAudience = jwt.audience();
+        if (configuredAudience == null || configuredAudience.isBlank()) {
+            // Backwards compatibility for callers/tests without audience; prod validation
+            // (ProductionSecurityValidator) rejects a blank audience at startup.
+            configuredAudience = this.issuer;
+        }
+        this.audience = configuredAudience.trim();
     }
 
     private static boolean isPublicPath(String path) {
@@ -199,6 +210,7 @@ public class JwtValidationFilter implements WebFilter, Ordered {
             io.jsonwebtoken.Jws<Claims> jws = Jwts.parser()
                     .verifyWith(publicKey)
                     .requireIssuer(issuer)
+                    .requireAudience(audience)
                     .build()
                     .parseSignedClaims(token);
 
@@ -240,18 +252,22 @@ public class JwtValidationFilter implements WebFilter, Ordered {
     private Mono<Void> reject(ServerWebExchange exchange, String code, String message, HttpStatus status) {
         exchange.getResponse().setStatusCode(status);
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        String body = """
-                {
-                  "timestamp": "%s",
-                  "status": %d,
-                  "error": "%s",
-                  "code": "%s",
-                  "message": "%s",
-                  "path": "%s"
-                }
-                """.formatted(Instant.now(), status.value(), status.getReasonPhrase(), code, message,
-                exchange.getRequest().getURI().toString());
-        return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(body.getBytes())));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("timestamp", Instant.now().toString());
+        payload.put("status", status.value());
+        payload.put("error", status.getReasonPhrase());
+        payload.put("code", code);
+        payload.put("message", message);
+        payload.put("path", exchange.getRequest().getURI().toString());
+        byte[] bytes;
+        try {
+            // Serialize with Jackson so quotes/backslashes in the request URI cannot corrupt JSON.
+            bytes = objectMapper.writeValueAsBytes(payload);
+        } catch (JsonProcessingException ex) {
+            bytes = ("{\"status\":" + status.value() + ",\"code\":\"" + code + "\"}")
+                    .getBytes(StandardCharsets.UTF_8);
+        }
+        return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(bytes)));
     }
 
     /** Erreur interne signalant que la clé publique n'a pas pu être obtenue depuis le JWKS. */

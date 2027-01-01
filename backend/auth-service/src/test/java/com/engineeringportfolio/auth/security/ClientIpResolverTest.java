@@ -1,22 +1,23 @@
 package com.engineeringportfolio.auth.security;
 
+import com.engineeringportfolio.auth.config.RateLimitProperties;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.env.Environment;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ClientIpResolverTest {
 
+    static RateLimitProperties props(boolean trustForwardedHeaders, String... trustedProxies) {
+        return new RateLimitProperties(20, 10, 10, 30, trustForwardedHeaders, List.of(trustedProxies));
+    }
+
     @Test
     void returnsRemoteAddrWhenForwardedHeadersNotTrusted() {
-        Environment env = mock(Environment.class);
-        when(env.getProperty("app.rate-limit.trust-forwarded-headers", "false")).thenReturn("false");
-        when(env.getProperty("app.rate-limit.trusted-proxies", "127.0.0.1,::1")).thenReturn("127.0.0.1,::1");
-
-        ClientIpResolver resolver = new ClientIpResolver(env);
+        ClientIpResolver resolver = new ClientIpResolver(props(false, "127.0.0.1", "::1"));
 
         MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
         req.setRemoteAddr("203.0.113.5");
@@ -27,11 +28,7 @@ class ClientIpResolverTest {
 
     @Test
     void returnsRemoteAddrWhenRemoteAddrIsNotTrustedProxy() {
-        Environment env = mock(Environment.class);
-        when(env.getProperty("app.rate-limit.trust-forwarded-headers", "false")).thenReturn("true");
-        when(env.getProperty("app.rate-limit.trusted-proxies", "127.0.0.1,::1")).thenReturn("127.0.0.1,::1");
-
-        ClientIpResolver resolver = new ClientIpResolver(env);
+        ClientIpResolver resolver = new ClientIpResolver(props(true, "127.0.0.1", "::1"));
 
         MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
         req.setRemoteAddr("203.0.113.5");
@@ -42,11 +39,7 @@ class ClientIpResolverTest {
 
     @Test
     void usesXffWhenRemoteAddrIsTrustedProxy() {
-        Environment env = mock(Environment.class);
-        when(env.getProperty("app.rate-limit.trust-forwarded-headers", "false")).thenReturn("true");
-        when(env.getProperty("app.rate-limit.trusted-proxies", "127.0.0.1,::1")).thenReturn("127.0.0.1,::1");
-
-        ClientIpResolver resolver = new ClientIpResolver(env);
+        ClientIpResolver resolver = new ClientIpResolver(props(true, "127.0.0.1", "::1"));
 
         MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
         req.setRemoteAddr("127.0.0.1");
@@ -57,11 +50,7 @@ class ClientIpResolverTest {
 
     @Test
     void skipsMultipleTrustedProxiesInXff() {
-        Environment env = mock(Environment.class);
-        when(env.getProperty("app.rate-limit.trust-forwarded-headers", "false")).thenReturn("true");
-        when(env.getProperty("app.rate-limit.trusted-proxies", "127.0.0.1,::1")).thenReturn("127.0.0.1,10.0.0.0/8");
-
-        ClientIpResolver resolver = new ClientIpResolver(env);
+        ClientIpResolver resolver = new ClientIpResolver(props(true, "127.0.0.1", "10.0.0.0/8"));
 
         MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
         req.setRemoteAddr("127.0.0.1");
@@ -72,11 +61,7 @@ class ClientIpResolverTest {
 
     @Test
     void rejectsSpoofedXffWhenNotTrusted() {
-        Environment env = mock(Environment.class);
-        when(env.getProperty("app.rate-limit.trust-forwarded-headers", "false")).thenReturn("false");
-        when(env.getProperty("app.rate-limit.trusted-proxies", "127.0.0.1,::1")).thenReturn("127.0.0.1,::1");
-
-        ClientIpResolver resolver = new ClientIpResolver(env);
+        ClientIpResolver resolver = new ClientIpResolver(props(false, "127.0.0.1", "::1"));
 
         MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
         req.setRemoteAddr("203.0.113.5");
@@ -87,15 +72,46 @@ class ClientIpResolverTest {
 
     @Test
     void returnsUnknownWhenRemoteAddrIsNull() {
-        Environment env = mock(Environment.class);
-        when(env.getProperty("app.rate-limit.trust-forwarded-headers", "false")).thenReturn("false");
-        when(env.getProperty("app.rate-limit.trusted-proxies", "127.0.0.1,::1")).thenReturn("127.0.0.1,::1");
-
-        ClientIpResolver resolver = new ClientIpResolver(env);
+        ClientIpResolver resolver = new ClientIpResolver(props(false, "127.0.0.1", "::1"));
 
         MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
         req.setRemoteAddr(null);
 
         assertEquals("unknown", resolver.resolve(req));
+    }
+
+    @Test
+    void malformedXffEntryFallsBackToTrustedChainRatherThanSpoofedValue() {
+        ClientIpResolver resolver = new ClientIpResolver(props(true, "127.0.0.1"));
+
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        req.setRemoteAddr("127.0.0.1");
+        req.addHeader("X-Forwarded-For", "not-an-ip, 203.0.113.7");
+
+        assertEquals("203.0.113.7", resolver.resolve(req));
+    }
+
+    @Test
+    void oversizedXffHeaderIsIgnored() {
+        ClientIpResolver resolver = new ClientIpResolver(props(true, "127.0.0.1"));
+        String huge = "203.0.113.5, ".repeat(200) + "127.0.0.1";
+
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        req.setRemoteAddr("127.0.0.1");
+        req.addHeader("X-Forwarded-For", huge);
+
+        assertEquals("127.0.0.1", resolver.resolve(req));
+    }
+
+    @Test
+    void invalidTrustedProxyCidrIsRejectedInsteadOfSilentlyIgnored() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new RateLimitProperties(20, 10, 10, 30, true, List.of("127.0.0.1", "not-a-cidr")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RateLimitProperties(20, 10, 10, 30, true, List.of("10.0.0.0/33")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RateLimitProperties(20, 10, 10, 30, true, List.of("0.0.0.0/0")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RateLimitProperties(20, 10, 10, 30, true, List.of()));
     }
 }

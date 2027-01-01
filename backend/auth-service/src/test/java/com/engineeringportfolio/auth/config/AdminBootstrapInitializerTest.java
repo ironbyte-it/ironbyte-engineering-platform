@@ -66,7 +66,7 @@ class AdminBootstrapInitializerTest {
         when(properties.bootstrapAdmin()).thenReturn(
                 new AuthProperties.BootstrapAdmin(true, "Admin", "admin@test.com", "password")
         );
-        when(userRepository.existsByEmailIgnoreCase("admin@test.com")).thenReturn(true);
+        when(userRepository.existsByEmail("admin@test.com")).thenReturn(true);
 
         initializer.run(null);
 
@@ -91,7 +91,7 @@ class AdminBootstrapInitializerTest {
                 new AuthProperties.BootstrapAdmin(true, "Admin", "admin@test.com", null)
         );
         when(environment.acceptsProfiles(Profiles.of("prod"))).thenReturn(false);
-        when(userRepository.existsByEmailIgnoreCase("admin@test.com")).thenReturn(false);
+        when(userRepository.existsByEmail("admin@test.com")).thenReturn(false);
         when(passwordEncoder.encode(any(String.class))).thenReturn("hashed-password");
 
         ApplicationArguments args = mock(ApplicationArguments.class);
