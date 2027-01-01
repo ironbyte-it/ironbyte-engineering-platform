@@ -3,7 +3,7 @@
 - **Repository:** `ironbyte-it/ironbyte-engineering-platform`
 - **Base inspected:** local `main` at commit `f25ad2546d491ae5802f8b49658527f30ec963e0`
 - **Scope:** `backend/auth-service`, `backend/api-gateway`, `frontend/angular-app`, `.github/workflows`, PostgreSQL migrations
-- **Change state:** **all remediation edits are uncommitted** (no commit, no push; rule 13 respected). The pre-existing untracked file `audit-files-dump.txt` was not touched.
+- **Change state:** remediation edits were committed and pushed on branch `fix/auth-service-final-remediation` (commit `8c42e9c`) after explicit user authorization. The pre-existing untracked file `audit-files-dump.txt` was not touched or committed.
 - **Evidence basis:** actual local test/build runs, local Docker builds and probes, local PostgreSQL plans/migrations, local benchmark runs, local Trivy 0.77.0 scans, and GitHub Actions runs on `main`. Production infrastructure and credentials were not available and were not invented.
 
 ---
@@ -65,7 +65,7 @@
 
 ## 3. Files changed
 
-All paths below are relative to the repository root. 30 modified files + 4 new files = 34 remediation files (uncommitted).
+All paths below are relative to the repository root. 30 modified files + 4 new files = 34 remediation files, plus this review document (35 files in commit `8c42e9c`).
 
 ### GitHub Actions (5 modified)
 - `.github/workflows/backend-ci.yml`
@@ -267,12 +267,12 @@ Verified through GitHub REST API on 2027-01-01; all runs completed with `success
 - The earlier "queued/in-progress" observation was runner scheduling latency, not a failure. A fresh listing of recent `main` runs showed no non-completed runs at inspection time.
 - Dependabot dynamic workflow runs on `main` for gits (Maven/npm/Docker/actions updates) also completed `success`.
 
-### Workflow remediation applied (uncommitted)
+### Workflow remediation applied (branch `fix/auth-service-final-remediation`)
 - `push` triggers restricted to `[main, develop]`; `pull_request` triggers remain for PR validation, eliminating push+PR duplicates on feature branches.
 - Concurrency groups added to all five workflows; superseded PR runs are cancelled, non-PR runs are not cancelled.
 - Explicit least-privilege `permissions` added to CI and security workflows; CodeQL keeps its required `security-events: write` only at job level.
 - Existing blocking security scans were not disabled or made non-blocking. Frontend CI keeps `npm audit --omit=dev --audit-level=high` blocking and the full dev dependency audit informational by design.
-- **The uncommitted changes have not run in GitHub Actions yet** because no commit/push was authorized. Local equivalents (tests, builds, Trivy scans, Docker probes) were executed; CI on the final commit/PR is still required.
+- **The changes have been pushed to `origin/fix/auth-service-final-remediation`, but no pull request has been opened yet.** Because feature-branch `push` triggers were restricted to `main`/`develop`, CI will run on the pull request once opened. Local equivalents (tests, builds, Trivy scans, Docker probes) were executed; post-change CI on the PR is still required.
 
 ---
 
@@ -311,7 +311,7 @@ Notes:
 
 ## 11. Remaining risks
 
-1. **Uncommitted changes / post-change CI not yet run:** all 34 files remain uncommitted per rule 13. A commit/PR is required to execute the updated workflows on the final working tree; until then, CI evidence is from `main` at `f25ad25` plus local verification.
+1. **Post-change CI not yet run:** changes are committed and pushed to `origin/fix/auth-service-final-remediation` (commit `8c42e9c`), but no pull request has been opened yet. A PR is required to execute the updated workflows on this branch; until then, CI evidence is from `main` at `f25ad25` plus local verification.
 2. **Production-scale performance not measured:** benchmarks are local/test single-run values on Windows JDK vs containerized production topology. Production load/soak, GC, CPU/RSS, Hikari saturation, and multi-instance behaviour remain to be validated.
 3. **Cache coherence across instances:** the user-state/profile Caffeine cache is per-JVM with a 60 s TTL. Admin disablement/role change evicts only the handling instance; other instances can serve a stale enabled/role/profile state for up to 60 s. Refresh-token revocation is DB-backed immediately; access-token revocation is Redis-backed immediately. If immediate cross-instance user-state invalidation is required, add distributed invalidation/pubsub or shorten TTL after measuring.
 4. **Redis availability dependency:** in production, rate limiting and access-token revocation fail closed (503) when Redis is unavailable. Redis HA, timeouts, monitoring, and incident runbooks are required; this is an intentional security availability tradeoff.
@@ -352,7 +352,7 @@ The `prod` profile (`SPRING_PROFILES_ACTIVE=prod`) is designed to fail startup v
 
 The following could not be completed with real production resources and are explicitly deferred rather than invented:
 
-1. **GitHub authenticated operations:** running CI on the new commit/PR, merging, pushing, listing Dependabot alerts and CodeQL code-scanning alerts, and reviewing/merging Dependabot PRs require repository credentials/authorization.
+1. **GitHub authenticated operations:** opening/merging the pull request, listing Dependabot alerts and CodeQL code-scanning alerts via authenticated API, and reviewing/merging Dependabot PRs require repository credentials/authorization.
 2. **Production/staging PostgreSQL:** validating `V3` migration duration and lock impact on production-size `users`/`refresh_tokens`, deciding on `CREATE INDEX CONCURRENTLY` runbook, and reconciling any real case-duplicate emails require production/staging DB access (not provided).
 3. **Production/staging full-stack load and soak tests:** multi-instance auth-service (real distributed rate limiting and cache coherence), Redis HA failover/fail-closed drills, Kafka broker auth/TLS, real network latency, CPU/RSS/GC and connection-pool saturation require deployed infrastructure and monitoring.
 4. **Production secrets and certificates:** TLS certificates, public domain/DNS for JWT issuer/JWKS/CORS, RSA signing keys and key id, production database/Redis/Kafka credentials, and secret-manager configuration were not available and must be provisioned by the deployment team.
