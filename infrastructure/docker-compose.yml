@@ -1,10 +1,23 @@
 name: ironbyte-local-infrastructure
 
+# Bound container log growth so the local stack cannot fill the host disk.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:17-alpine
     container_name: ironbyte-postgres
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.infrastructure}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.infrastructure}
@@ -31,6 +44,12 @@ services:
     image: redis:7.4-alpine
     container_name: ironbyte-redis
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.infrastructure}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
@@ -39,7 +58,8 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      # Pass the password through REDISCLI_AUTH instead of `-a` on the command line.
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -49,6 +69,12 @@ services:
     image: apache/kafka:4.1.1
     container_name: ironbyte-kafka
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -80,6 +106,12 @@ services:
     image: docker.io/pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     container_name: ironbyte-minio
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env.infrastructure}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env.infrastructure}
@@ -102,6 +134,12 @@ services:
       dockerfile: Dockerfile
     container_name: ironbyte-auth-service
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 512
     environment:
       SPRING_PROFILES_ACTIVE: infra
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
@@ -113,6 +151,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       APP_KAFKA_ENABLED: "true"
       APP_JWT_AUTO_GENERATE_DEV_KEYS: "true"
+      APP_JWT_AUDIENCE: ${APP_JWT_AUDIENCE:-engineering-portfolio-api}
       APP_REDIS_ALLOW_LOCAL_FALLBACK: "false"
       APP_CORS_ALLOWED_ORIGINS: "http://localhost:4200,http://localhost:4000"
     ports:

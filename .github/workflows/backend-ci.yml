@@ -1,8 +1,8 @@
-﻿name: Backend CI (auth-service)
+name: Backend CI (auth-service)
 
 on:
   push:
-    branches: [main, develop, 'feature/**', 'fix/**']
+    branches: [main, develop]
     paths:
       - 'backend/auth-service/**'
       - '.github/workflows/backend-ci.yml'
@@ -11,6 +11,14 @@ on:
     paths:
       - 'backend/auth-service/**'
       - '.github/workflows/backend-ci.yml'
+
+# A single run per commit/PR: feature branches are validated through pull_request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   test-and-audit:
@@ -23,13 +31,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: '21'
           distribution: 'temurin'
+          java-version: '21'
           cache: maven
           cache-dependency-path: backend/auth-service/pom.xml
 
@@ -41,7 +51,7 @@ jobs:
 
       - name: Upload Surefire test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auth-service-surefire-reports
           path: backend/auth-service/target/surefire-reports/
@@ -53,10 +63,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: 'backend/auth-service'
@@ -72,13 +84,31 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build auth-service Docker image
         run: docker build -t ironbyte/auth-service:ci backend/auth-service
 
+      - name: Generate SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'image'
+          image-ref: 'ironbyte/auth-service:ci'
+          format: 'cyclonedx'
+          output: 'auth-service-sbom.cdx.json'
+          exit-code: '0'
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auth-service-sbom
+          path: auth-service-sbom.cdx.json
+          if-no-files-found: error
+
       - name: Scan auth-service image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'image'
           image-ref: 'ironbyte/auth-service:ci'

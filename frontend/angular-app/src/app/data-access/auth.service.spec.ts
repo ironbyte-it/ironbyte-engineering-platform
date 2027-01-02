@@ -21,6 +21,7 @@ describe('AuthService', () => {
     environment.enableDemoAuth = origEnableDemo;
     environment.production = origProd;
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   describe('demo mode (testing/development)', () => {
@@ -95,6 +96,7 @@ describe('AuthService', () => {
       expect(loginResult.success).toBe(true);
       expect(service.getAccessToken()).toBe('jwt-1');
       expect(JSON.stringify(localStorage)).not.toContain('jwt-1');
+      expect(JSON.stringify(sessionStorage)).not.toContain('jwt-1');
 
       // Concurrent refresh calls share one HTTP request
       const r1 = firstValueFrom(service.refreshAccessToken());
@@ -131,6 +133,66 @@ describe('AuthService', () => {
       expect(err.status).toBe(401);
       expect(service.getAccessToken()).toBeNull();
       expect(service.isAuthenticated()).toBe(false);
+    });
+
+    it('sends the CSRF cookie value on refresh, logout and session restore', async () => {
+      document.cookie = 'csrf_token=csrf-abc; path=/';
+      try {
+        const refreshPromise = firstValueFrom(service.refreshAccessToken());
+        const refreshReq = httpMock.expectOne(`${environment.authApiUrl}/auth/refresh`);
+        expect(refreshReq.request.headers.get('X-CSRF-Token')).toBe('csrf-abc');
+        expect(refreshReq.request.withCredentials).toBe(true);
+        refreshReq.flush({
+          user: { id: 7, username: 'User', email: 'user@example.com', role: 'user' },
+          accessToken: 'jwt-restored'
+        });
+        await refreshPromise;
+        expect(service.getAccessToken()).toBe('jwt-restored');
+
+        const logoutPromise = firstValueFrom(service.logout$());
+        const logoutReq = httpMock.expectOne(`${environment.authApiUrl}/auth/logout`);
+        expect(logoutReq.request.headers.get('X-CSRF-Token')).toBe('csrf-abc');
+        expect(logoutReq.request.headers.get('Authorization')).toBe('Bearer jwt-restored');
+        logoutReq.flush(null, { status: 204, statusText: 'No Content' });
+        await logoutPromise;
+        expect(service.getCurrentUser()).toBeNull();
+
+        const restorePromise = firstValueFrom(service.restoreSession());
+        const restoreReq = httpMock.expectOne(`${environment.authApiUrl}/auth/refresh`);
+        expect(restoreReq.request.headers.get('X-CSRF-Token')).toBe('csrf-abc');
+        expect(restoreReq.request.withCredentials).toBe(true);
+        restoreReq.flush({ code: 'INVALID_REFRESH_TOKEN' }, { status: 401, statusText: 'Unauthorized' });
+        expect(await restorePromise).toBeNull();
+        expect(service.getAccessToken()).toBeNull();
+      } finally {
+        document.cookie = 'csrf_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+      }
+    });
+
+    it('clears local session even when logout request fails and maps auth errors generically', async () => {
+      const loginPromise = firstValueFrom(service.login(' User@Example.com ', 'Password123!'));
+      const loginReq = httpMock.expectOne(`${environment.authApiUrl}/auth/login`);
+      expect(loginReq.request.body.email).toBe('user@example.com');
+      loginReq.flush({
+        user: { id: 7, username: 'User', email: 'user@example.com', role: 'user' },
+        accessToken: 'jwt-logout'
+      });
+      await loginPromise;
+
+      const logoutPromise = firstValueFrom(service.logout$());
+      const logoutReq = httpMock.expectOne(`${environment.authApiUrl}/auth/logout`);
+      logoutReq.flush({ message: 'down' }, { status: 503, statusText: 'Service Unavailable' });
+      await logoutPromise;
+      expect(service.getAccessToken()).toBeNull();
+      expect(service.isAuthenticated()).toBe(false);
+
+      const failedLogin = firstValueFrom(service.login('user@example.com', 'WrongPassword!'));
+      const failedReq = httpMock.expectOne(`${environment.authApiUrl}/auth/login`);
+      failedReq.flush({ code: 'INVALID_CREDENTIALS' }, { status: 401, statusText: 'Unauthorized' });
+      expect(await failedLogin).toEqual({
+        success: false,
+        errorKey: 'AUTH.ERRORS.INVALID_CREDENTIALS'
+      });
     });
   });
 });

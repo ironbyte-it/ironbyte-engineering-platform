@@ -51,6 +51,7 @@ app:
     jwks-uri: ${APP_JWKS_URI:http://localhost:8081/api/v1/auth/.well-known/jwks.json}
     jwt:
       issuer: ${APP_JWT_ISSUER:http://localhost:8081}
+      audience: ${APP_JWT_AUDIENCE:engineering-portfolio-api}
     rate-limit:
       login-per-minute: ${APP_RATE_LIMIT_LOGIN_PER_MINUTE:20}
       register-per-minute: ${APP_RATE_LIMIT_REGISTER_PER_MINUTE:10}

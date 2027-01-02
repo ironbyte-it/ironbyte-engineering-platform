@@ -32,6 +32,7 @@ public class CacheConfig {
                 Caffeine.newBuilder()
                         .expireAfterWrite(cacheProperties.userTtlSeconds(), TimeUnit.SECONDS)
                         .maximumSize(10_000)
+                        .recordStats()
                         .build()
         );
         SimpleCacheManager cacheManager = new SimpleCacheManager();

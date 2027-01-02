@@ -49,6 +49,10 @@ public class ProductionSecurityValidator {
                 "app.security.jwks-uri");
         validateHttpsUri(security != null && security.jwt() != null ? security.jwt().issuer() : null,
                 "app.security.jwt.issuer");
+        if (security == null || security.jwt() == null
+                || security.jwt().audience() == null || security.jwt().audience().isBlank()) {
+            throw new IllegalStateException("app.security.jwt.audience is required in prod");
+        }
         validateRateLimit(security != null ? security.rateLimit() : null);
     }
 

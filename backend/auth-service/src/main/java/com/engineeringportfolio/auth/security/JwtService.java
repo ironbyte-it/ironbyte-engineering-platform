@@ -4,10 +4,12 @@ import com.engineeringportfolio.auth.config.AuthProperties;
 import com.engineeringportfolio.auth.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwsHeader;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import org.springframework.stereotype.Service;
 
+import java.security.PublicKey;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
@@ -34,6 +36,7 @@ public class JwtService {
                 .header().keyId(keyProvider.getKeyId()).and()
                 .id(UUID.randomUUID().toString())
                 .issuer(properties.jwt().issuer())
+                .audience().add(requiredAudience()).and()
                 .subject(String.valueOf(user.getId()))
                 .claim("email", user.getEmail())
                 .claim("username", user.getUsername())
@@ -46,15 +49,27 @@ public class JwtService {
     }
 
     public Claims parseAndValidate(String token) {
+        // Resolve the verification key from the JWT kid so tokens signed by a retired
+        // (overlap) key stay verifiable until they expire, while the active key keeps signing.
         Jws<Claims> jws = Jwts.parser()
-                .verifyWith(keyProvider.getPublicKey())
+                .keyLocator(header -> {
+                    if (header instanceof JwsHeader jwsHeader) {
+                        return lookupPublicKey(jwsHeader.getKeyId());
+                    }
+                    return null;
+                })
                 .requireIssuer(properties.jwt().issuer())
+                .requireAudience(requiredAudience())
                 .build()
                 .parseSignedClaims(token);
 
         String alg = jws.getHeader().getAlgorithm();
         if (!REQUIRED_ALGORITHM.equals(alg)) {
             throw new JwtException("Unsupported JWT algorithm: " + alg);
+        }
+        String kid = jws.getHeader().getKeyId();
+        if (kid == null || kid.isBlank() || lookupPublicKey(kid) == null) {
+            throw new JwtException("Unexpected or missing JWT kid");
         }
 
         Claims claims = jws.getPayload();
@@ -70,5 +85,28 @@ public class JwtService {
 
     public long getAccessTokenExpirationSeconds() {
         return properties.jwt().accessTokenExpirationSeconds();
+    }
+
+    private PublicKey lookupPublicKey(String kid) {
+        if (kid == null || kid.isBlank()) {
+            return null;
+        }
+        PublicKey key = keyProvider.getPublicKey(kid);
+        if (key == null && kid.equals(keyProvider.getKeyId())) {
+            // Compatibility for mocked providers in unit tests that only stub getPublicKey().
+            key = keyProvider.getPublicKey();
+        }
+        return key;
+    }
+
+    private String requiredAudience() {
+        String audience = properties.jwt().audience();
+        if (audience == null || audience.isBlank()) {
+            audience = properties.jwt().issuer();
+        }
+        if (audience == null || audience.isBlank()) {
+            throw new IllegalStateException("app.jwt.audience is not configured");
+        }
+        return audience.trim();
     }
 }
