@@ -2,6 +2,7 @@ package com.engineeringportfolio.auth.exception;
 
 import com.engineeringportfolio.auth.dto.ApiErrorResponse;
 import com.engineeringportfolio.auth.dto.ApiErrorResponse.FieldErrorDetail;
+import com.engineeringportfolio.auth.security.RateLimitStoreUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +26,43 @@ import java.util.List;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiErrorResponse> handleTooManyRequests(
+            TooManyRequestsException ex,
+            HttpServletRequest request
+    ) {
+        ApiErrorResponse body = new ApiErrorResponse(
+                Instant.now(),
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
+                ex.getCode(),
+                ex.getMessage(),
+                request.getRequestURI(),
+                List.of()
+        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", "900")
+                .body(body);
+    }
+
+    @ExceptionHandler(RateLimitStoreUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleRateLimitStoreUnavailable(
+            RateLimitStoreUnavailableException ex,
+            HttpServletRequest request
+    ) {
+        log.error("Rate limit store unavailable at {}", request.getRequestURI(), ex);
+        ApiErrorResponse body = new ApiErrorResponse(
+                Instant.now(),
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+                "RATE_LIMIT_STORE_UNAVAILABLE",
+                "Rate limiting service is temporarily unavailable",
+                request.getRequestURI(),
+                List.of()
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
+    }
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiErrorResponse> handleApiException(ApiException ex, HttpServletRequest request) {

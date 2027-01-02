@@ -41,7 +41,7 @@
             "server": "src/main.server.ts",
             "outputMode": "server",
             "security": {
-              "allowedHosts": ["localhost:4200/","othmanechaikhi.cv", "www.othmanechaikhi.cv"]
+              "allowedHosts": ["localhost", "othmanechaikhi.cv", "www.othmanechaikhi.cv"]
             },
             "ssr": {
               "entry": "src/server.ts"

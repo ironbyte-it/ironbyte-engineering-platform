@@ -36,6 +36,20 @@ ng build
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
+## SSR server security configuration
+
+The Express SSR server (`src/server.ts`) reads these optional environment variables at startup:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `TRUST_PROXY` | `1` | Number of trusted reverse-proxy hops (1–10), or `false`/`0` when directly internet-facing. Values such as `true`, CIDRs or hostnames are rejected at startup. |
+| `CSP_CONNECT_SRC` | `'self' https://api.othmanechaikhi.cv https://cloud.umami.is https://api-gateway.umami.dev` | Space/comma-separated override for `connect-src`. Only `'self'`, `'none'`, `https://`, `wss://` and `http://localhost` origins are accepted. |
+| `CSP_SCRIPT_SRC` | `'self' 'unsafe-inline' https://cloud.umami.is` | Override for `script-src`. Only `'self'`, `'unsafe-inline'`, `'strict-dynamic'`, `'none'` and `https://` origins are accepted (`'unsafe-eval'`, `http:` and wildcards are rejected). |
+
+The CSP is still shipped as `Content-Security-Policy-Report-Only` until the Angular SSR/hydration inline scripts can be moved to nonces.
+
+SSR host validation uses Angular's `allowedHosts`: the default build-time list is in `angular.json` (`localhost`, `othmanechaikhi.cv`, `www.othmanechaikhi.cv`), and Angular SSR also accepts additional hosts through its `NG_ALLOWED_HOSTS` environment variable at runtime. Production API URLs are still build-time values in `src/environments/environment.ts`; see `docs/security/SECOND_LEVEL_ENGINEERING_AUDIT.md` for the recommended externalization.
+
 ## Running unit tests
 
 To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:

@@ -1,7 +1,7 @@
 package com.engineeringportfolio.auth.security;
 
+import com.engineeringportfolio.auth.config.RateLimitProperties;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.core.env.Environment;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
@@ -13,14 +13,11 @@ public class ClientIpResolver {
     private static final int MAX_XFF_ENTRIES = 10;
 
     private final boolean trustForwardedHeaders;
-    private final List<CidrBlock> trustedProxies;
+    private final List<TrustedProxy> trustedProxies;
 
-    public ClientIpResolver(Environment environment) {
-        this.trustForwardedHeaders = Boolean.parseBoolean(
-                environment.getProperty("app.rate-limit.trust-forwarded-headers", "false")
-        );
-        String raw = environment.getProperty("app.rate-limit.trusted-proxies", "127.0.0.1,::1");
-        this.trustedProxies = parseCidrs(raw);
+    public ClientIpResolver(RateLimitProperties properties) {
+        this.trustForwardedHeaders = properties.trustForwardedHeaders();
+        this.trustedProxies = TrustedProxy.parseAll(properties.trustedProxies());
     }
 
     public String resolve(HttpServletRequest request) {
@@ -58,31 +55,12 @@ public class ClientIpResolver {
     }
 
     private boolean isTrustedProxy(String ip) {
-        for (CidrBlock block : trustedProxies) {
+        for (TrustedProxy block : trustedProxies) {
             if (block.matches(ip)) {
                 return true;
             }
         }
         return false;
-    }
-
-    private List<CidrBlock> parseCidrs(String raw) {
-        List<CidrBlock> list = new ArrayList<>();
-        if (raw == null) {
-            return list;
-        }
-        for (String token : raw.split(",")) {
-            String trimmed = token.trim();
-            if (trimmed.isEmpty()) {
-                continue;
-            }
-            try {
-                list.add(CidrBlock.parse(trimmed));
-            } catch (Exception ignored) {
-                // ignore invalid entries
-            }
-        }
-        return list;
     }
 
     private String normalizeIp(String candidate) {
@@ -106,41 +84,6 @@ public class ClientIpResolver {
             return InetAddress.getByName(ip).getHostAddress();
         } catch (Exception e) {
             return null;
-        }
-    }
-
-    private record CidrBlock(byte[] network, int prefixLength) {
-        static CidrBlock parse(String cidr) throws Exception {
-            String[] parts = cidr.split("/");
-            InetAddress address = InetAddress.getByName(parts[0].trim());
-            int prefix = parts.length > 1
-                    ? Integer.parseInt(parts[1].trim())
-                    : address.getAddress().length * 8;
-            return new CidrBlock(address.getAddress(), prefix);
-        }
-
-        boolean matches(String ip) {
-            try {
-                InetAddress candidate = InetAddress.getByName(ip);
-                byte[] cand = candidate.getAddress();
-                if (cand.length != network.length) {
-                    return false;
-                }
-                int fullBytes = prefixLength / 8;
-                int remainingBits = prefixLength % 8;
-                for (int i = 0; i < fullBytes; i++) {
-                    if (cand[i] != network[i]) {
-                        return false;
-                    }
-                }
-                if (remainingBits > 0) {
-                    int mask = 0xFF << (8 - remainingBits);
-                    return (cand[fullBytes] & mask) == (network[fullBytes] & mask);
-                }
-                return true;
-            } catch (Exception e) {
-                return false;
-            }
         }
     }
 }

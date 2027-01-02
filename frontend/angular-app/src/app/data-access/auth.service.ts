@@ -16,6 +16,7 @@ import { environment } from '../../environments/environment';
 import { AuthResult, DemoAuthStrategy } from '../core/auth/demo-auth.models';
 import { DEMO_AUTH_STRATEGY } from '../core/auth/demo-auth.provider';
 import { SKIP_AUTH_INTERCEPTOR } from '../core/interceptors/auth.interceptor';
+import { readCsrfToken } from '../core/utils/csrf-security';
 import { User } from '../models/user.model';
 import { DataAccessHelper } from './data-access.helper';
 
@@ -34,7 +35,6 @@ export class AuthService {
   private readonly currentUserSubject = new BehaviorSubject<User | null>(null);
   public readonly currentUser$ = this.currentUserSubject.asObservable();
 
-  // Access token is stored exclusively in memory (never in localStorage or sessionStorage).
   private accessToken: string | null = null;
   private refreshInFlight$: Observable<string> | null = null;
 
@@ -64,10 +64,6 @@ export class AuthService {
     return this.accessToken;
   }
 
-  /**
-   * Restores an active backend session using the HttpOnly refresh_token cookie
-   * without storing sensitive tokens in browser storage.
-   */
   restoreSession(): Observable<User | null> {
     if (!this.isApiAuthEnabled || !isPlatformBrowser(this.platformId)) {
       return of(this.currentUserSubject.value);
@@ -77,12 +73,16 @@ export class AuthService {
       return of(this.currentUserSubject.value);
     }
 
+    const csrfToken = readCsrfToken();
+    const headers: Record<string, string> = csrfToken ? { 'X-CSRF-Token': csrfToken } : {};
+
     return this.http
       .post<AuthApiResponse>(
         this.helper.apiUrl('auth', '/refresh'),
         {},
         {
           withCredentials: true,
+          headers,
           context: new HttpContext().set(SKIP_AUTH_INTERCEPTOR, true)
         }
       )
@@ -179,12 +179,16 @@ export class AuthService {
       return this.refreshInFlight$;
     }
 
+    const csrfToken = readCsrfToken();
+    const headers: Record<string, string> = csrfToken ? { 'X-CSRF-Token': csrfToken } : {};
+
     this.refreshInFlight$ = this.http
       .post<AuthApiResponse>(
         this.helper.apiUrl('auth', '/refresh'),
         {},
         {
           withCredentials: true,
+          headers,
           context: new HttpContext().set(SKIP_AUTH_INTERCEPTOR, true)
         }
       )
@@ -218,15 +222,20 @@ export class AuthService {
 
   logout$(): Observable<void> {
     const tokenForRevocation = this.accessToken;
+    const csrfToken = readCsrfToken();
     this.clearLocalSession();
 
     if (!this.isApiAuthEnabled) {
       return of(undefined);
     }
 
-    const headers: Record<string, string> = tokenForRevocation
-      ? { Authorization: `Bearer ${tokenForRevocation}` }
-      : {};
+    const headers: Record<string, string> = {};
+    if (tokenForRevocation) {
+      headers['Authorization'] = `Bearer ${tokenForRevocation}`;
+    }
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
 
     return this.http
       .post<void>(
@@ -272,8 +281,13 @@ export class AuthService {
   }
 
   private mapLoginErrorKey(err: unknown): string {
-    if (err instanceof HttpErrorResponse && (err.status === 0 || err.status >= 500)) {
-      return 'AUTH.ERRORS.SERVICE_UNAVAILABLE';
+    if (err instanceof HttpErrorResponse) {
+      if (err.status === 429) {
+        return 'AUTH.ERRORS.RATE_LIMITED';
+      }
+      if (err.status === 0 || err.status >= 500) {
+        return 'AUTH.ERRORS.SERVICE_UNAVAILABLE';
+      }
     }
     return 'AUTH.ERRORS.INVALID_CREDENTIALS';
   }
@@ -282,6 +296,7 @@ export class AuthService {
     if (err instanceof HttpErrorResponse) {
       if (err.status === 409) return 'AUTH.ERRORS.EMAIL_EXISTS';
       if (err.status === 422 || err.status === 400) return 'AUTH.ERRORS.VALIDATION_FAILED';
+      if (err.status === 429) return 'AUTH.ERRORS.RATE_LIMITED';
       if (err.status === 0 || err.status >= 500) return 'AUTH.ERRORS.SERVICE_UNAVAILABLE';
     }
     return 'AUTH.ERRORS.EMAIL_EXISTS';

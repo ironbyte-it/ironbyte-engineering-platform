@@ -107,6 +107,8 @@ After opening the MinIO / SILO Console at http://localhost:9001, create a develo
 - Redis and MinIO are single instances without production failover.
 - No Kubernetes, TLS termination, production secrets manager, automated backup, or monitoring stack is included yet.
 - PostgreSQL initialization scripts are not rerun for an existing data volume.
+- Local compose sets `no-new-privileges`, memory/CPU/PID limits and JSON log rotation, but images are tag-pinned (not digest-pinned), containers are not read-only, and secrets are passed through environment variables. Use a dedicated production deployment/compose with registry digests, secret files or a secrets manager, read-only root filesystems and TLS instead of reusing this file as-is.
+- Redis still receives its password on the `redis-server` command line inside the container; the healthcheck uses `REDISCLI_AUTH` instead of `-a`. Treat local compose credentials as disposable.
 
 ## 9. Environment variables template (`.env.example`)
 
@@ -136,14 +138,19 @@ SPRING_DATA_REDIS_PORT=6380
 SPRING_DATA_REDIS_PASSWORD=REPLACE_WITH_REDIS_PASSWORD
 
 # --- Kafka (Domain Events) ---
+# Production with APP_KAFKA_ENABLED=true MUST set an explicit non-loopback SPRING_KAFKA_BOOTSTRAP_SERVERS.
 APP_KAFKA_ENABLED=false
 SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9092
 
 # --- Auth Service JWT (RS256) ---
 # Local dev can use APP_JWT_AUTO_GENERATE_DEV_KEYS=true.
-# Production MUST set APP_JWT_AUTO_GENERATE_DEV_KEYS=false and supply RSA PKCS#8 / X.509 PEM keys:
-APP_JWT_ISSUER=https://api.othmanechaikhi.cv
-APP_JWT_KEY_ID=auth-rsa-2026-01
+# Production MUST set APP_JWT_AUTO_GENERATE_DEV_KEYS=false, an explicit APP_JWT_ISSUER
+# (public HTTPS URL), an explicit APP_JWT_AUDIENCE, an explicit APP_JWT_KEY_ID, and supply
+# RSA PKCS#8 / X.509 PEM keys:
+APP_JWT_ISSUER=http://localhost:8081
+# Expected `aud` claim; emitted by auth-service and verified by the gateway.
+APP_JWT_AUDIENCE=engineering-portfolio-api
+APP_JWT_KEY_ID=
 APP_JWT_ACCESS_EXP_SECONDS=900
 APP_JWT_REFRESH_EXP_SECONDS=604800
 APP_JWT_AUTO_GENERATE_DEV_KEYS=true
@@ -152,6 +159,12 @@ APP_JWT_PUBLIC_KEY_PEM=
 # Or file paths mounted from Kubernetes Secrets / Vault:
 APP_JWT_PRIVATE_KEY_PATH=
 APP_JWT_PUBLIC_KEY_PATH=
+# Optional retired public keys kept for verification during zero-downtime key rotation:
+# comma-separated "kid=<PEM file path or inline PEM>" entries.
+APP_JWT_RETIRED_PUBLIC_KEYS=
+# Scheduled cleanup of expired refresh-token rows (milliseconds).
+APP_JWT_REFRESH_CLEANUP_INTERVAL_MS=3600000
+APP_JWT_REFRESH_CLEANUP_INITIAL_DELAY_MS=60000
 
 # --- Cookies & CORS ---
 # Production MUST set APP_COOKIE_SECURE=true, APP_COOKIE_SAME_SITE=Strict, and HTTPS origins only:
@@ -171,4 +184,10 @@ REDIS_HOST_PORT=6380
 KAFKA_HOST_PORT=9092
 MINIO_API_PORT=9000
 MINIO_CONSOLE_PORT=9001
+```
+
+Verify Redis connectivity with:
+
+```powershell
+docker exec -it ironbyte-redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping'
 ```

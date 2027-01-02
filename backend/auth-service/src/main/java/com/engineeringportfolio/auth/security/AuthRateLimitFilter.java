@@ -1,12 +1,13 @@
 package com.engineeringportfolio.auth.security;
 
+import com.engineeringportfolio.auth.config.RateLimitProperties;
 import com.engineeringportfolio.auth.dto.ApiErrorResponse;
+import com.engineeringportfolio.auth.service.AuthMetricsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -22,27 +23,24 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private final RateLimitService rateLimitService;
     private final ObjectMapper objectMapper;
     private final ClientIpResolver clientIpResolver;
+    private final AuthMetricsService metrics;
     private final int loginLimitPerMinute;
     private final int registerLimitPerMinute;
     private final int refreshLimitPerMinute;
 
     public AuthRateLimitFilter(
             RateLimitService rateLimitService,
-            Environment environment,
-            ObjectMapper objectMapper
+            RateLimitProperties rateLimitProperties,
+            ObjectMapper objectMapper,
+            AuthMetricsService metrics
     ) {
         this.rateLimitService = rateLimitService;
         this.objectMapper = objectMapper;
-        this.clientIpResolver = new ClientIpResolver(environment);
-        this.loginLimitPerMinute = Integer.parseInt(
-                environment.getProperty("app.rate-limit.login-per-minute", "20")
-        );
-        this.registerLimitPerMinute = Integer.parseInt(
-                environment.getProperty("app.rate-limit.register-per-minute", "10")
-        );
-        this.refreshLimitPerMinute = Integer.parseInt(
-                environment.getProperty("app.rate-limit.refresh-per-minute", "30")
-        );
+        this.clientIpResolver = new ClientIpResolver(rateLimitProperties);
+        this.metrics = metrics;
+        this.loginLimitPerMinute = rateLimitProperties.loginPerMinute();
+        this.registerLimitPerMinute = rateLimitProperties.registerPerMinute();
+        this.refreshLimitPerMinute = rateLimitProperties.refreshPerMinute();
     }
 
     @Override
@@ -80,6 +78,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         try {
             boolean allowed = rateLimitService.tryConsume(key, limit, Duration.ofMinutes(1));
             if (!allowed) {
+                metrics.incrementRateLimitRejected();
                 response.setHeader(HttpHeaders.RETRY_AFTER, "60");
                 writeError(response, request, HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMIT_EXCEEDED",
                         "Too many requests. Please try again later.");

@@ -1,72 +1,78 @@
 package com.engineeringportfolio.auth.config;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.env.MockEnvironment;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.util.Base64;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class ProductionSecurityValidatorTest {
 
-    private AuthProperties validProdProps() {
-        return new AuthProperties(
-                new AuthProperties.Jwt(
-                        "https://api.othmanechaikhi.cv",
-                        "prod-kid-1",
-                        900,
-                        604800,
-                        "-----BEGIN PRIVATE KEY-----abc-----END PRIVATE KEY-----",
-                        "-----BEGIN PUBLIC KEY-----xyz-----END PUBLIC KEY-----",
-                        null,
-                        null,
-                        false
-                ),
-                new AuthProperties.Cookie("refresh_token", true, "Strict", "/api/v1/auth"),
-                new AuthProperties.Kafka(true, "auth.user.registered.v1"),
-                new AuthProperties.Cors(List.of("https://othmanechaikhi.cv")),
-                new AuthProperties.BootstrapAdmin(false, "", "", "")
-        );
-    }
+    private Environment environment;
+    private String privatePem;
+    private String publicPem;
 
-    private MockEnvironment validProdEnv() {
-        MockEnvironment env = new MockEnvironment();
-        env.setActiveProfiles("prod");
-        env.setProperty("spring.datasource.url", "jdbc:postgresql://prod-db.internal:5432/auth_db");
-        env.setProperty("spring.datasource.username", "auth_prod_user");
-        env.setProperty("spring.datasource.password", "Sup3rStrong!ProdDB#2026");
-        return env;
+    @BeforeEach
+    void setUp() throws Exception {
+        environment = mock(Environment.class);
+        when(environment.acceptsProfiles(Profiles.of("prod"))).thenReturn(true);
+
+        when(environment.getProperty("spring.datasource.url", ""))
+                .thenReturn("jdbc:postgresql://postgres:5432/auth_db");
+        when(environment.getProperty("spring.datasource.username", ""))
+                .thenReturn("auth_user");
+        when(environment.getProperty("spring.datasource.password", ""))
+                .thenReturn("StrongProdDbPass!2026");
+        when(environment.getProperty("spring.data.redis.host", ""))
+                .thenReturn("redis");
+        when(environment.getProperty("spring.data.redis.password", ""))
+                .thenReturn("StrongProdRedisPass!2026");
+        when(environment.getProperty("spring.kafka.bootstrap-servers", ""))
+                .thenReturn("kafka:9092");
+        when(environment.getProperty("spring.flyway.enabled", "true")).thenReturn("true");
+        when(environment.getProperty("spring.flyway.baseline-on-migrate", "false")).thenReturn("false");
+        when(environment.getProperty("spring.jpa.hibernate.ddl-auto", "validate")).thenReturn("validate");
+        when(environment.getProperty("springdoc.api-docs.enabled", "false")).thenReturn("false");
+        when(environment.getProperty("springdoc.swagger-ui.enabled", "false")).thenReturn("false");
+        when(environment.getProperty("management.endpoint.health.show-details", "never")).thenReturn("never");
+        when(environment.getProperty("management.endpoints.web.exposure.include", "health")).thenReturn("health,info");
+
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair keyPair = generator.generateKeyPair();
+        privatePem = toPem("PRIVATE KEY", keyPair.getPrivate().getEncoded());
+        publicPem = toPem("PUBLIC KEY", keyPair.getPublic().getEncoded());
     }
 
     @Test
     void acceptsCompleteProductionConfiguration() {
-        ProductionSecurityValidator validator = new ProductionSecurityValidator(validProdEnv(), validProdProps());
+        AuthProperties properties = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+        ProductionSecurityValidator validator = new ProductionSecurityValidator(environment, properties);
+
         assertThatCode(validator::validateIfProduction).doesNotThrowAnyException();
     }
 
     @Test
-    void rejectsMissingOrDevPlaceholderDatabaseCredentialsInProduction() {
-        MockEnvironment env = validProdEnv();
-        env.setProperty("spring.datasource.password", "portfolio_dev_change_me");
-
-        ProductionSecurityValidator validator = new ProductionSecurityValidator(env, validProdProps());
-        assertThatThrownBy(validator::validateIfProduction)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("database credentials");
-    }
-
-    @Test
     void rejectsAutoGeneratedKeysAndMissingPemKeysInProduction() {
-        AuthProperties badProps = new AuthProperties(
-                new AuthProperties.Jwt("https://api.othmanechaikhi.cv", "k", 900, 604800, null, null, null, null, true),
+        AuthProperties properties = new AuthProperties(
+                new AuthProperties.Jwt("https://api.example", "portfolio-api", "kid-1", 900, 604800, null, null, null, null, true, List.of()),
                 new AuthProperties.Cookie("refresh_token", true, "Strict", "/api/v1/auth"),
                 new AuthProperties.Kafka(true, "auth.user.registered.v1"),
-                new AuthProperties.Cors(List.of("https://othmanechaikhi.cv")),
-                new AuthProperties.BootstrapAdmin(false, "", "", "")
+                new AuthProperties.Cors(List.of("https://portfolio.example")),
+                new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
         );
+        ProductionSecurityValidator validator = new ProductionSecurityValidator(environment, properties);
 
-        ProductionSecurityValidator validator = new ProductionSecurityValidator(validProdEnv(), badProps);
         assertThatThrownBy(validator::validateIfProduction)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("auto-generate-dev-keys");
@@ -74,26 +80,190 @@ class ProductionSecurityValidatorTest {
 
     @Test
     void rejectsInsecureCookiesAndWildcardOrHttpCorsInProduction() {
-        AuthProperties insecureCookieProps = new AuthProperties(
-                validProdProps().jwt(),
-                new AuthProperties.Cookie("refresh_token", false, "Strict", "/api/v1/auth"),
-                validProdProps().kafka(),
-                validProdProps().cors(),
-                validProdProps().bootstrapAdmin()
-        );
-        assertThatThrownBy(() -> new ProductionSecurityValidator(validProdEnv(), insecureCookieProps).validateIfProduction())
+        AuthProperties insecureCookie = validProperties(false, privatePem, publicPem, List.of("https://portfolio.example"));
+        ProductionSecurityValidator validator1 = new ProductionSecurityValidator(environment, insecureCookie);
+        assertThatThrownBy(validator1::validateIfProduction)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("cookie.secure");
 
-        AuthProperties badCorsProps = new AuthProperties(
-                validProdProps().jwt(),
-                validProdProps().cookie(),
-                validProdProps().kafka(),
-                new AuthProperties.Cors(List.of("http://localhost:4200")),
-                validProdProps().bootstrapAdmin()
-        );
-        assertThatThrownBy(() -> new ProductionSecurityValidator(validProdEnv(), badCorsProps).validateIfProduction())
+        AuthProperties wildcardCors = validProperties(true, privatePem, publicPem, List.of("*"));
+        ProductionSecurityValidator validator2 = new ProductionSecurityValidator(environment, wildcardCors);
+        assertThatThrownBy(validator2::validateIfProduction)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("HTTPS origins");
+                .hasMessageContaining("CORS");
+    }
+
+    @Test
+    void rejectsMissingOrLoopbackKafkaBootstrapServersWhenEnabled() {
+        when(environment.getProperty("spring.kafka.bootstrap-servers", "")).thenReturn("");
+        AuthProperties missing = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, missing).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("SPRING_KAFKA_BOOTSTRAP_SERVERS");
+
+        when(environment.getProperty("spring.kafka.bootstrap-servers", ""))
+                .thenReturn("kafka:9092,localhost:9092");
+        AuthProperties loopback = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, loopback).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("loopback");
+
+        AuthProperties kafkaDisabled = new AuthProperties(
+                new AuthProperties.Jwt("https://api.example", "portfolio-api", "prod-kid-1", 900, 604800,
+                        privatePem, publicPem, null, null, false, List.of()),
+                new AuthProperties.Cookie("refresh_token", true, "Strict", "/api/v1/auth"),
+                new AuthProperties.Kafka(false, "auth.user.registered.v1"),
+                new AuthProperties.Cors(List.of("https://portfolio.example")),
+                new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+        );
+        assertThatCode(() -> new ProductionSecurityValidator(environment, kafkaDisabled).validateIfProduction())
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsInvalidJwtIssuerInProduction() {
+        for (String issuer : new String[] { null, "  ", "http://api.example", "https://localhost",
+                "https://127.0.0.1", "https://user:pass@api.example", "https://api.example?x=1" }) {
+            AuthProperties properties = new AuthProperties(
+                    new AuthProperties.Jwt(issuer, "portfolio-api", "prod-kid-1", 900, 604800,
+                            privatePem, publicPem, null, null, false, List.of()),
+                    new AuthProperties.Cookie("refresh_token", true, "Strict", "/api/v1/auth"),
+                    new AuthProperties.Kafka(true, "auth.user.registered.v1"),
+                    new AuthProperties.Cors(List.of("https://portfolio.example")),
+                    new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+            );
+            ProductionSecurityValidator validator = new ProductionSecurityValidator(environment, properties);
+
+            assertThatThrownBy(validator::validateIfProduction)
+                    .as("issuer=%s", issuer)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("APP_JWT_ISSUER");
+        }
+    }
+
+    @Test
+    void rejectsMissingJwtAudienceInProduction() {
+        AuthProperties properties = new AuthProperties(
+                new AuthProperties.Jwt("https://api.example", null, "prod-kid-1", 900, 604800,
+                        privatePem, publicPem, null, null, false, List.of()),
+                new AuthProperties.Cookie("refresh_token", true, "Strict", "/api/v1/auth"),
+                new AuthProperties.Kafka(true, "auth.user.registered.v1"),
+                new AuthProperties.Cors(List.of("https://portfolio.example")),
+                new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+        );
+        ProductionSecurityValidator validator = new ProductionSecurityValidator(environment, properties);
+
+        assertThatThrownBy(validator::validateIfProduction)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("APP_JWT_AUDIENCE");
+    }
+
+    @Test
+    void rejectsFlywayBaselineDisabledMigrationsAndNonValidatingDdl() {
+        AuthProperties properties = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+
+        when(environment.getProperty("spring.flyway.baseline-on-migrate", "false")).thenReturn("true");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("baseline-on-migrate");
+        when(environment.getProperty("spring.flyway.baseline-on-migrate", "false")).thenReturn("false");
+
+        when(environment.getProperty("spring.flyway.enabled", "true")).thenReturn("false");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Flyway");
+        when(environment.getProperty("spring.flyway.enabled", "true")).thenReturn("true");
+
+        when(environment.getProperty("spring.jpa.hibernate.ddl-auto", "validate")).thenReturn("update");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ddl-auto");
+        when(environment.getProperty("spring.jpa.hibernate.ddl-auto", "validate")).thenReturn("validate");
+    }
+
+    @Test
+    void rejectsSwaggerActuatorDetailsAndWildcardExposureInProduction() {
+        AuthProperties properties = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+
+        when(environment.getProperty("springdoc.api-docs.enabled", "false")).thenReturn("true");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Swagger");
+        when(environment.getProperty("springdoc.api-docs.enabled", "false")).thenReturn("false");
+
+        when(environment.getProperty("management.endpoint.health.show-details", "never")).thenReturn("always");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("show-details");
+        when(environment.getProperty("management.endpoint.health.show-details", "never")).thenReturn("never");
+
+        when(environment.getProperty("management.endpoints.web.exposure.include", "health")).thenReturn("*");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("actuator");
+        when(environment.getProperty("management.endpoints.web.exposure.include", "health")).thenReturn("health,env");
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, properties).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("actuator");
+        when(environment.getProperty("management.endpoints.web.exposure.include", "health")).thenReturn("health,info");
+    }
+
+    @Test
+    void rejectsNonStrictSameSiteCookieInProduction() {
+        AuthProperties lax = new AuthProperties(
+                new AuthProperties.Jwt("https://api.example", "portfolio-api", "prod-kid-1", 900, 604800,
+                        privatePem, publicPem, null, null, false, List.of()),
+                new AuthProperties.Cookie("refresh_token", true, "Lax", "/api/v1/auth"),
+                new AuthProperties.Kafka(true, "auth.user.registered.v1"),
+                new AuthProperties.Cors(List.of("https://portfolio.example")),
+                new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+        );
+        assertThatThrownBy(() -> new ProductionSecurityValidator(environment, lax).validateIfProduction())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("same-site");
+    }
+
+    @Test
+    void rejectsDevDatabaseCredentialsInProduction() {
+        when(environment.getProperty("spring.datasource.password", ""))
+                .thenReturn("portfolio_dev_change_me");
+        AuthProperties properties = validProperties(true, privatePem, publicPem, List.of("https://portfolio.example"));
+        ProductionSecurityValidator validator = new ProductionSecurityValidator(environment, properties);
+
+        assertThatThrownBy(validator::validateIfProduction)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("database credentials");
+    }
+
+    private AuthProperties validProperties(
+            boolean secureCookie,
+            String privPem,
+            String pubPem,
+            List<String> origins
+    ) {
+        return new AuthProperties(
+                new AuthProperties.Jwt(
+                        "https://api.example",
+                        "portfolio-api",
+                        "prod-kid-1",
+                        900,
+                        604800,
+                        privPem,
+                        pubPem,
+                        null,
+                        null,
+                        false,
+                        List.of()
+                ),
+                new AuthProperties.Cookie("refresh_token", secureCookie, "Strict", "/api/v1/auth"),
+                new AuthProperties.Kafka(true, "auth.user.registered.v1"),
+                new AuthProperties.Cors(origins),
+                new AuthProperties.BootstrapAdmin(false, "Admin", "", "")
+        );
+    }
+
+    private static String toPem(String type, byte[] der) {
+        String b64 = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.UTF_8)).encodeToString(der);
+        return "-----BEGIN " + type + "-----\n" + b64 + "\n-----END " + type + "-----";
     }
 }

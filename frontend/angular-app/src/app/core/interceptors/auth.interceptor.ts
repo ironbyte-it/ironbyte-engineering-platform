@@ -4,21 +4,78 @@ import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../data-access/auth.service';
+import { readCsrfToken } from '../utils/csrf-security';
 
 export const SKIP_AUTH_INTERCEPTOR = new HttpContextToken<boolean>(() => false);
 
-function isInternalApiRequest(url: string): boolean {
-  return url.startsWith(environment.apiGatewayUrl) || url.startsWith(environment.authApiUrl);
+const AUTH_LIFECYCLE_PATHS = new Set([
+  '/api/v1/auth/login',
+  '/api/v1/auth/register',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/logout'
+]);
+
+const CSRF_PROTECTED_PATHS = new Set([
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/logout'
+]);
+
+function parseUrl(rawUrl: string): URL | null {
+  try {
+    if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+      return new URL(rawUrl);
+    }
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return new URL(rawUrl, window.location.origin);
+    }
+    return new URL(rawUrl, 'http://localhost');
+  } catch {
+    return null;
+  }
 }
 
-function isAuthLifecycleUrl(url: string): boolean {
-  const normalized = url.toLowerCase();
-  return (
-    normalized.includes('/auth/login') ||
-    normalized.includes('/auth/register') ||
-    normalized.includes('/auth/refresh') ||
-    normalized.includes('/auth/logout')
-  );
+function normalizePathname(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith('/')) {
+    return pathname.slice(0, -1);
+  }
+  return pathname;
+}
+
+function isInternalApiRequest(rawUrl: string): boolean {
+  const target = parseUrl(rawUrl);
+  if (!target) {
+    return false;
+  }
+
+  const bases = [
+    parseUrl(environment.apiGatewayUrl),
+    parseUrl(environment.authApiUrl)
+  ].filter((b): b is URL => b !== null);
+
+  return bases.some(base => {
+    const targetPath = normalizePathname(target.pathname);
+    const basePath = normalizePathname(base.pathname);
+    return (
+      target.origin === base.origin &&
+      (targetPath === basePath || targetPath.startsWith(`${basePath}/`))
+    );
+  });
+}
+
+function isAuthLifecycleUrl(rawUrl: string): boolean {
+  const target = parseUrl(rawUrl);
+  if (!target) {
+    return false;
+  }
+  return AUTH_LIFECYCLE_PATHS.has(normalizePathname(target.pathname));
+}
+
+function isCsrfProtectedUrl(rawUrl: string): boolean {
+  const target = parseUrl(rawUrl);
+  if (!target) {
+    return false;
+  }
+  return CSRF_PROTECTED_PATHS.has(normalizePathname(target.pathname));
 }
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
@@ -32,10 +89,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const token = authService.getAccessToken();
 
   const shouldAttachBearer = !skipAuth && !!token && !isAuthLifecycleUrl(req.url);
+  const csrfToken = isCsrfProtectedUrl(req.url) ? readCsrfToken() : null;
+
+  const headers: Record<string, string> = {};
+  if (shouldAttachBearer && token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (csrfToken) {
+    headers['X-CSRF-Token'] = csrfToken;
+  }
 
   const authReq = req.clone({
     withCredentials: true,
-    setHeaders: shouldAttachBearer ? { Authorization: `Bearer ${token}` } : {}
+    setHeaders: headers
   });
 
   return next(authReq).pipe(
@@ -44,16 +110,21 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
-      // Never refresh on auth lifecycle calls or if this request was already retried.
       if (error.status === 401 && !skipAuth && !isAuthLifecycleUrl(authReq.url) && authService.isApiAuthEnabled) {
         return authService.refreshAccessToken().pipe(
           switchMap(newToken => {
+            const retriedHeaders: Record<string, string> = {
+              Authorization: `Bearer ${newToken}`
+            };
+            const retriedCsrf = isCsrfProtectedUrl(authReq.url) ? readCsrfToken() : null;
+            if (retriedCsrf) {
+              retriedHeaders['X-CSRF-Token'] = retriedCsrf;
+            }
+
             const retriedReq = authReq.clone({
               context: new HttpContext().set(SKIP_AUTH_INTERCEPTOR, true),
               withCredentials: true,
-              setHeaders: {
-                Authorization: `Bearer ${newToken}`
-              }
+              setHeaders: retriedHeaders
             });
             return next(retriedReq);
           }),
