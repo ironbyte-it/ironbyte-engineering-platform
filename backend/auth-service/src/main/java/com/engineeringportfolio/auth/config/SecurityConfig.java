@@ -90,6 +90,12 @@ public class SecurityConfig {
             CsrfOriginFilter csrfOriginFilter
     ) throws Exception {
         http
+                // Stateless JWT (Bearer) authentication is used everywhere except the cookie-based
+                // refresh/logout endpoints, which are protected by CsrfOriginFilter (double-submit
+                // CSRF token + Origin/Referer validation). Spring's session-based CSRF is designed for
+                // HttpSession-backed cookie authentication and is incompatible with a stateless JWT
+                // model, so it is intentionally disabled here. This is a deliberate compensating
+                // control, not a blanket disabling of CSRF: see CsrfOriginFilter.
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
