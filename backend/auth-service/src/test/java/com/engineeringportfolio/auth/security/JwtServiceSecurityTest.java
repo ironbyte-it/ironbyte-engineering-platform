@@ -163,4 +163,46 @@ class JwtServiceSecurityTest {
 
         assertThrows(JwtException.class, () -> jwtService.parseAndValidate(token));
     }
+
+    // Regression tests for the JJWT JWE decompression memory-exhaustion advisory.
+    // parseSignedClaims only accepts signed JWS tokens; encrypted JWE tokens and malformed
+    // payloads must be rejected before any decompression or claim evaluation occurs.
+
+    @Test
+    void rejectsJweToken() {
+        // A JWE compact serialization has 5 dot-separated segments (encrypted key, IV,
+        // ciphertext, AAD, authentication tag), whereas a signed JWS has 3.
+        String jwe = "eyJhbGciOiJSU0EtT0FFUCIsImVuYyI6IkExMjhHQ00ifQ."
+                + "MS0SPB2hIf9xYW5vbi1pdi1mb3J0ZXN0."
+                + "c2VjcmV0LWNpcGhlcnRleHQtZm9yLWZvdXJ0ZXN0."
+                + "YWJjZGVm."
+                + "YXV0aGVudGljYXRpb24tdGFn";
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(jwe));
+    }
+
+    @Test
+    void rejectsMalformedJwt() {
+        // Malformed / empty / wrong-segment-count payloads are rejected before claim evaluation.
+        assertThrows(Exception.class, () -> jwtService.parseAndValidate("not-a-jwt"));
+        assertThrows(Exception.class, () -> jwtService.parseAndValidate(""));
+        assertThrows(Exception.class, () -> jwtService.parseAndValidate("a.b"));
+        assertThrows(Exception.class, () -> jwtService.parseAndValidate("a.b.c.d.e.f"));
+        assertThrows(Exception.class, () -> jwtService.parseAndValidate("   "));
+    }
+
+    @Test
+    void rejectsUnsignedJwtWithValidStructure() {
+        // A syntactically well-formed 3-segment token that is not signed with a key we trust
+        // must be rejected (keyLocator returns null / signature verification fails).
+        String unsigned = Jwts.builder()
+                .header().keyId("test-kid").and()
+                .id(UUID.randomUUID().toString())
+                .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
+                .subject("42")
+                .issuedAt(Date.from(Instant.now()))
+                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .compact(); // no signWith -> unsigned JWS
+        assertThrows(JwtException.class, () -> jwtService.parseAndValidate(unsigned));
+    }
 }

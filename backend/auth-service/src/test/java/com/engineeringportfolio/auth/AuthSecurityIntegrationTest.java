@@ -480,4 +480,60 @@ class AuthSecurityIntegrationTest {
         assertThat(refreshTokenRepository.findById(expired.getId())).isEmpty();
         assertThat(refreshTokenRepository.findById(active.getId())).isPresent();
     }
+
+    @Test
+    void bearerOnlyAuthenticationWorksWithoutCsrfOrCookies() throws Exception {
+        // A Bearer-only caller (no cookies, no CSRF material) can access protected endpoints.
+        // This preserves stateless JWT / Bearer API compatibility: CSRF only applies to
+        // cookie-authenticated endpoints (refresh / logout).
+        mockMvc.perform(asClient(get("/api/v1/auth/me"))
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(visitorEmail));
+    }
+
+    @Test
+    void refreshAndLogoutRequireCsrfWhenCookieAuthenticated() throws Exception {
+        // A state-changing cookie endpoint with a refresh cookie but no CSRF token is rejected,
+        // while the same request with matching CSRF token succeeds.
+        MvcResult loginResult = loginWithCookies(visitorEmail, visitorPassword);
+        Cookie refreshCookie = loginResult.getResponse().getCookie("refresh_token");
+        Cookie csrfCookie = loginResult.getResponse().getCookie("csrf_token");
+        assertThat(refreshCookie).isNotNull();
+        assertThat(csrfCookie).isNotNull();
+
+        // Missing CSRF header -> 403
+        mockMvc.perform(asClient(post("/api/v1/auth/refresh"))
+                        .cookie(refreshCookie, csrfCookie)
+                        .header("Origin", "http://localhost:4200"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
+
+        // Matching CSRF header -> 200 (rotation issues new cookies)
+        MvcResult refreshResult = mockMvc.perform(asClient(post("/api/v1/auth/refresh"))
+                        .cookie(refreshCookie, csrfCookie)
+                        .header("Origin", "http://localhost:4200")
+                        .header("X-CSRF-Token", csrfCookie.getValue()))
+                .andExpect(status().isOk())
+                .andReturn();
+        Cookie rotatedRefresh = refreshResult.getResponse().getCookie("refresh_token");
+        Cookie rotatedCsrf = refreshResult.getResponse().getCookie("csrf_token");
+        assertThat(rotatedRefresh).isNotNull();
+        assertThat(rotatedCsrf).isNotNull();
+
+        // Logout without CSRF -> 403
+        mockMvc.perform(asClient(post("/api/v1/auth/logout"))
+                        .cookie(rotatedRefresh, rotatedCsrf)
+                        .header("Origin", "http://localhost:4200"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
+
+        // Logout with matching CSRF + Bearer -> 204
+        mockMvc.perform(asClient(post("/api/v1/auth/logout"))
+                        .cookie(rotatedRefresh, rotatedCsrf)
+                        .header("Origin", "http://localhost:4200")
+                        .header("X-CSRF-Token", rotatedCsrf.getValue())
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isNoContent());
+    }
 }
